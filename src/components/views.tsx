@@ -314,7 +314,7 @@ export function CellarGrid({
 }
 
 // What the colours mean, price stickers and the drinking timeline: at the bottom, out of the way.
-export function CellarDetails({ bottles, onSelect }: { bottles: Bottle[]; onSelect: Select }) {
+export function CellarDetails({ bottles }: { bottles: Bottle[] }) {
   const value = cellarValue(bottles)
   const count = (of: Bottle[]) => of.reduce((sum, b) => sum + b.quantity, 0)
   const counts = STATUS_ORDER.map((status) => ({
@@ -369,8 +369,10 @@ export function CellarDetails({ bottles, onSelect }: { bottles: Bottle[]; onSele
           </ul>
         </div>
         <div className="flex flex-col gap-3">
-          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('Drinking timeline')}</span>
-          <TimelineView bottles={bottles} onSelect={onSelect} />
+          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('How the timeline works')}</span>
+          <p className="text-sm text-muted-foreground">
+            {t('Each wine has a drinking window: when it starts to be good, its peak, and when it starts to fade. A wine read from its label gets a window for that wine and vintage; any other gets an estimate from its type, region and level. Both assume good storage.')}
+          </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
               <span className="h-2 w-5 bg-cork/45" aria-hidden="true" />

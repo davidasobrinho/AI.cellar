@@ -466,4 +466,10 @@ const PT: Record<string, string> = {
   "Or the link the QR code opened": "Ou o link que o código QR abriu",
   "A rack at home, a wine fridge, a family cellar. Each one can be shared on its own.": "Uma garrafeira em casa, uma cave de vinhos, a garrafeira da família. Cada uma pode ser partilhada à parte.",
   "Create": "Criar",
+  "Looking up the market price…": "A procurar o preço de mercado…",
+  "Market price: €{price} at {source}": "Preço de mercado: {price} € na {source}",
+  "Refresh the price": "Atualizar o preço",
+  "View": "Vista",
+  "How the timeline works": "Como funciona a cronologia",
+  "Each wine has a drinking window: when it starts to be good, its peak, and when it starts to fade. A wine read from its label gets a window for that wine and vintage; any other gets an estimate from its type, region and level. Both assume good storage.": "Cada vinho tem uma janela de consumo: quando começa a estar bom, o auge e quando começa a perder-se. Um vinho lido do rótulo tem uma janela para esse vinho e colheita; os outros têm uma estimativa pelo tipo, região e nível. Ambas pressupõem boa conservação.",
 }

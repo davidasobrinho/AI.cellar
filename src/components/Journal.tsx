@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
-import { Camera, Loader2, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { Camera, Loader2, RefreshCw, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { aiEnabled, lookUpPrice, resizeToDataUrl, thumbnail } from '../lib/ai'
 import { locale, t } from '../lib/i18n'
 import { scanLabel } from '../lib/scan'
@@ -94,6 +94,7 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
   )
   const [photo, setPhoto] = useState<string | null | undefined>(undefined)
   const [scanning, setScanning] = useState(false)
+  const [pricing, setPricing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const photoId = useId()
   const set = <K extends keyof Tasting>(key: K, value: Tasting[K]) => setDraft((d) => ({ ...d, [key]: value }))
@@ -119,6 +120,14 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
         region: read.region,
         structure: read.structure ?? null,
       }))
+      // A wine to buy gets its market price straight away, from the name just read.
+      if (toBuy && read.name) {
+        setPricing(true)
+        lookUpPrice(read.name, read.vintage)
+          .then((price) => price && setDraft((d) => ({ ...d, marketPrice: price })))
+          .catch(() => undefined)
+          .finally(() => setPricing(false))
+      }
     } catch (err) {
       setError(t('The label could not be read. {why}', { why: err instanceof Error ? err.message : '' }))
     } finally {
@@ -180,6 +189,16 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
           <Field label={t('Where')} placeholder={t("Restaurant, shop, friend's")} value={draft.place ?? ''} onChange={(v) => set('place', v)} />
           <Field label={t('Price (€)')} inputMode="decimal" value={draft.price ?? ''} onChange={(v) => set('price', numberOrNull(v))} />
         </div>
+        {(pricing || draft.marketPrice) && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            {pricing && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+            {pricing
+              ? t('Looking up the market price…')
+              : draft.marketPrice && draft.marketPrice.value > 0
+                ? t('Market price: €{price} at {source}', { price: draft.marketPrice.value.toFixed(2), source: draft.marketPrice.source })
+                : t('No market price found')}
+          </p>
+        )}
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={Boolean(draft.wantToBuy)} onChange={(e) => set('wantToBuy', e.target.checked)} className="size-4 accent-primary" />
           {t('I want to buy this one')}
@@ -417,10 +436,10 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
   }
 
   // One AI request per wine, one after the other, saving as it goes.
-  const checkPrices = async () => {
+  const checkPrices = async (which: Tasting[]) => {
     setError(null)
     let entries = journal.entries
-    for (const e of stale) {
+    for (const e of which) {
       setChecking(e.wine)
       try {
         const price = await lookUpPrice(e.wine, e.vintage)
@@ -444,7 +463,7 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
           <p className="text-sm text-muted-foreground">{t('{n} wines · prices from Garrafeira Nacional or Vivino', { n: list.length })}</p>
         </div>
         {aiEnabled && stale.length > 0 && (
-          <Button variant="outline" className="rounded-full" onClick={() => void checkPrices()} disabled={checking !== null}>
+          <Button variant="outline" className="rounded-full" onClick={() => void checkPrices(stale)} disabled={checking !== null}>
             {checking ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
             {t('Check prices')}
           </Button>
@@ -482,7 +501,29 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
               }
               aside={
                 <>
-                  {e.marketPrice && e.marketPrice.value > 0 && <span className="text-base">€{e.marketPrice.value.toFixed(2)}</span>}
+                  <span className="flex items-center gap-1.5">
+                    {e.marketPrice && e.marketPrice.value > 0 && <span className="text-base">€{e.marketPrice.value.toFixed(2)}</span>}
+                    {aiEnabled && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={t('Refresh the price')}
+                        onClick={(ev) => {
+                          ev.stopPropagation()
+                          if (!checking) void checkPrices([e])
+                        }}
+                        onKeyDown={(ev) => {
+                          if (ev.key === 'Enter' && !checking) {
+                            ev.stopPropagation()
+                            void checkPrices([e])
+                          }
+                        }}
+                        className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <RefreshCw className={cn('size-3.5', checking === e.wine && 'animate-spin')} aria-hidden="true" />
+                      </span>
+                    )}
+                  </span>
                   <span
                     role="button"
                     tabIndex={0}

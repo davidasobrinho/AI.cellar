@@ -9,7 +9,8 @@ import { BuyPage, JournalForm, PalatePage } from './components/Journal'
 import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
-import { CellarDetails, CellarGrid, FilterChip, WineList } from './components/views'
+import { CellarDetails, CellarGrid, FilterChip, TimelineView, WineList } from './components/views'
+import { STATUS_BG } from './components/status'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
 import { cellarValue, euros } from './lib/price'
@@ -259,6 +260,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   const [view, setView] = useState<View>(SHARED_LINK ? 'sommelier' : 'cellar')
   // 'auto' picks "At peak" when there is any, so the home page opens on what to drink now.
   const [statusChoice, setStatus] = useState<WindowStatus | null | 'auto'>('auto')
+  const [layout, setLayout] = useState<'list' | 'timeline'>('list')
   // Which cellar is shown: all of the person's own, or one of theirs or one shared with them.
   const [cellarId, setCellarId] = useState(MINE)
   const [query, setQuery] = useState('')
@@ -456,6 +458,23 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
               </Button>
             </div>
 
+            {!showGrid && selected && several && (
+              <div className="flex flex-col gap-1">
+                <button
+                  type="button"
+                  onClick={() => setCellarId(MINE)}
+                  className="flex items-center gap-1 self-start text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  {t('All cellars')}
+                </button>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="sb-title text-lg">{t(selected.name)}</h2>
+                  {!selectedEditable && <span className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</span>}
+                </div>
+              </div>
+            )}
+
             <label className="relative block">
               <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
@@ -471,23 +490,6 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
               <CellarGrid cellars={data.cellars} bottles={data.bottles} canEdit={store.canEdit} onOpen={openCellar} />
             ) : (
               <>
-                {selected && several && (
-                  <div className="flex flex-col gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setCellarId(MINE)}
-                      className="flex items-center gap-1 self-start text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
-                    >
-                      <ChevronLeft className="size-4" aria-hidden="true" />
-                      {t('All cellars')}
-                    </button>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h2 className="sb-title text-lg">{t(selected.name)}</h2>
-                      {!selectedEditable && <span className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</span>}
-                    </div>
-                  </div>
-                )}
-
                 <div className="flex flex-col gap-2">
                   {typesHere.length > 1 && (
                     <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t('Type')}>
@@ -507,13 +509,32 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                     </FilterChip>
                     {statusCounts.map(({ status: st, n }) => (
                       <FilterChip key={st} active={status === st} onClick={() => setStatus(status === st ? null : st)}>
+                        <span className={cn('size-2 rounded-full', STATUS_BG[st])} aria-hidden="true" />
                         {t(st)} <span className="tabular-nums text-muted-foreground">{n}</span>
                       </FilterChip>
                     ))}
                   </div>
                 </div>
 
-                <WineList bottles={visible} onSelect={select} cellarOf={several && !selected ? cellarName : undefined} />
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
+                    {visible.length} {t(visible.length === 1 ? 'wine' : 'wines')}
+                  </span>
+                  <div className="flex gap-1" role="group" aria-label={t('View')}>
+                    <FilterChip active={layout === 'list'} className="h-8" onClick={() => setLayout('list')}>
+                      {t('List')}
+                    </FilterChip>
+                    <FilterChip active={layout === 'timeline'} className="h-8" onClick={() => setLayout('timeline')}>
+                      {t('Timeline')}
+                    </FilterChip>
+                  </div>
+                </div>
+
+                {layout === 'list' ? (
+                  <WineList bottles={visible} onSelect={select} cellarOf={several && !selected ? cellarName : undefined} />
+                ) : (
+                  <TimelineView bottles={visible} onSelect={select} />
+                )}
 
                 {selected && selectedEditable && (
                   <div className="flex flex-wrap items-center gap-1 text-sm">
@@ -530,7 +551,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                   </div>
                 )}
 
-                <CellarDetails bottles={inCellar} onSelect={select} />
+                <CellarDetails bottles={inCellar} />
               </>
             )}
 

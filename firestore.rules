@@ -19,6 +19,13 @@ service cloud.firestore {
     match /journals/{email} {
       allow write: if signedIn() && me() == email;
       allow read: if signedIn() && (me() == email || me() in resource.data.friends);
+
+      // Its label photos follow the journal: written by its owner, read by its friends.
+      match /photos/{entryId} {
+        allow write: if signedIn() && me() == email;
+        allow read: if signedIn()
+          && (me() == email || me() in get(/databases/$(database)/documents/journals/$(email)).data.friends);
+      }
     }
 
     // A cellar's members can change it and its bottles. Its viewers can only look.

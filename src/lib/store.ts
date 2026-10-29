@@ -24,7 +24,12 @@ export type Role = 'edit' | 'view'
 export interface FriendJournal {
   email: string
   journal: Journal | null
+  photos: Photos
 }
+
+// Label photos for journal entries, by entry id. Kept apart from the journal so
+// that it stays small: Firestore limits one document to 1 MB.
+export type Photos = Record<string, string>
 
 // The screens talk to a Store and do not know where the cellar is kept.
 export interface Store {
@@ -38,6 +43,8 @@ export interface Store {
   journal: Journal
   saveJournal: (journal: Journal) => void
   friendJournals: FriendJournal[]
+  photos: Photos
+  savePhoto: (entryId: string, dataUrl: string | null) => void
   ready: boolean
   // The last failure reading or saving, in the storage's own words.
   error?: string
@@ -59,6 +66,7 @@ export function newId(): string {
 const KEY = 'private-sommelier:v1'
 const PROFILE_KEY = 'private-sommelier:profile:v1'
 const JOURNAL_KEY = 'private-sommelier:journal:v1'
+const PHOTOS_KEY = 'private-sommelier:photos:v1'
 
 const EMPTY: CellarData = { cellars: [{ id: 'main', name: 'Main cellar' }], bottles: [] }
 
@@ -89,6 +97,7 @@ export function useLocalStore(): Store {
   const [data, setData] = useSaved<CellarData>(KEY, EMPTY)
   const [profile, setProfile] = useSaved<Profile>(PROFILE_KEY, NO_PROFILE)
   const [journal, setJournal] = useSaved<Journal>(JOURNAL_KEY, NO_JOURNAL)
+  const [photos, setPhotos] = useSaved<Photos>(PHOTOS_KEY, {})
   useMoveOldTastings(profile, journal, setProfile, setJournal)
 
   return {
@@ -99,6 +108,14 @@ export function useLocalStore(): Store {
     journal,
     saveJournal: setJournal,
     friendJournals: [],
+    photos,
+    savePhoto: (id, dataUrl) =>
+      setPhotos((all) => {
+        const next = { ...all }
+        if (dataUrl) next[id] = dataUrl
+        else delete next[id]
+        return next
+      }),
     ready: true,
     putBottle: (bottle) =>
       setData((d) => ({
@@ -214,20 +231,42 @@ export function useFirebaseStore(email: string): Store {
   const saveJournal = (next: Journal) => void setDoc(doc(db!, 'journals', email), next).catch(fail('saving your journal'))
   useMoveOldTastings(profile, journal, saveProfile, saveJournal)
 
+  // Journal photos live at journals/{email}/photos/{entryId}, one small document each.
+  const [photos, setPhotos] = useState<Photos>({})
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db!, 'journals', email, 'photos'),
+        (snap) => setPhotos(Object.fromEntries(snap.docs.map((d) => [d.id, d.data().data as string]))),
+        fail('reading your photos'),
+      ),
+    [email],
+  )
+
   // Friends' journals open only once they have added this person in return.
   const friendList = (journal?.friends ?? []).join(',')
   const [friendJournals, setFriendJournals] = useState<Record<string, Journal | null>>({})
+  const [friendPhotos, setFriendPhotos] = useState<Record<string, Photos>>({})
   useEffect(() => {
     const stops = friendList
       .split(',')
       .filter(Boolean)
-      .map((friend) =>
+      .flatMap((friend) => [
         onSnapshot(
           doc(db!, 'journals', friend),
           (snap) => setFriendJournals((all) => ({ ...all, [friend]: { ...NO_JOURNAL, ...snap.data() } })),
           () => setFriendJournals((all) => ({ ...all, [friend]: null })),
         ),
-      )
+        onSnapshot(
+          collection(db!, 'journals', friend, 'photos'),
+          (snap) =>
+            setFriendPhotos((all) => ({
+              ...all,
+              [friend]: Object.fromEntries(snap.docs.map((d) => [d.id, d.data().data as string])),
+            })),
+          () => setFriendPhotos((all) => ({ ...all, [friend]: {} })),
+        ),
+      ])
     return () => stops.forEach((stop) => stop())
   }, [friendList])
 
@@ -241,7 +280,16 @@ export function useFirebaseStore(email: string): Store {
     saveProfile,
     journal: journal ?? NO_JOURNAL,
     saveJournal,
-    friendJournals: (journal?.friends ?? []).map((friend) => ({ email: friend, journal: friendJournals[friend] ?? null })),
+    friendJournals: (journal?.friends ?? []).map((friend) => ({
+      email: friend,
+      journal: friendJournals[friend] ?? null,
+      photos: friendPhotos[friend] ?? {},
+    })),
+    photos,
+    savePhoto: (id, dataUrl) => {
+      const ref = doc(db!, 'journals', email, 'photos', id)
+      ;(dataUrl ? setDoc(ref, { data: dataUrl }) : deleteDoc(ref)).catch(fail('saving the photo'))
+    },
     ready: editable !== null && journal !== null,
     error,
     putBottle: (bottle) => {

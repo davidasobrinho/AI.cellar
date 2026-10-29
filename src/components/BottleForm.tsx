@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Camera, Loader2, X } from 'lucide-react'
-import { resizeToDataUrl } from '../lib/ai'
+import { resizeToDataUrl, thumbnail } from '../lib/ai'
 import { scanEnabled, scanLabel } from '../lib/scan'
 import { newId } from '../lib/store'
 import { styleWindow } from '../lib/windows'
@@ -101,7 +101,7 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
     }
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const typed = WINDOW_FIELDS.map(([key]) => numberOrNull(years[key]))
     const complete = typed.every((y) => y !== null)
@@ -110,7 +110,9 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
       return
     }
     const [drinkFrom, peakFrom, peakTo, drinkUntil] = typed as number[]
-    onSave({ ...draft, window: complete ? { drinkFrom, peakFrom, peakTo, drinkUntil } : null })
+    // The front label photo becomes the bottle's picture in lists.
+    const thumb = photos[0] ? await thumbnail(photos[0]).catch(() => draft.thumb ?? null) : (draft.thumb ?? null)
+    onSave({ ...draft, thumb, window: complete ? { drinkFrom, peakFrom, peakTo, drinkUntil } : null })
   }
 
   return (
@@ -155,8 +157,14 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
 
       <section className="flex flex-col gap-4 border-b p-6">
         <SectionTitle>{t('Wine')}</SectionTitle>
-        <Field label={t('Producer')} value={draft.producer} onChange={(v) => set('producer', v)} />
-        <Field label={t('Name')} value={draft.name} onChange={(v) => set('name', v)} required />
+        <Field
+          label={t('Wine, as on the label')}
+          placeholder={t('Altano Reserva, Soalheiro Alvarinho')}
+          value={draft.name}
+          onChange={(v) => set('name', v)}
+          required
+        />
+        <Field label={t('Producer')} placeholder="Symington, Sogrape…" value={draft.producer} onChange={(v) => set('producer', v)} />
         <div className="grid grid-cols-2 gap-3">
           <Field
             label={t('Vintage')}

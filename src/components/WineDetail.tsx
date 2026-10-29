@@ -46,11 +46,9 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
 
   return (
     <>
-      <SheetHeader
-        eyebrow={[bottle.producer, t(bottle.region)].filter(Boolean).join(' · ')}
-        title={[bottle.name, bottle.vintage].filter(Boolean).join(' ')}
-      >
-        {[t(bottle.type), bottle.grapes].filter(Boolean).join(' · ')}
+      {bottle.thumb && <img src={bottle.thumb} alt="" className="aspect-[3/2] w-full object-cover" />}
+      <SheetHeader eyebrow={[t(bottle.type), t(bottle.region)].join(' · ')} title={[bottle.name, bottle.vintage].filter(Boolean).join(' ')}>
+        {[bottle.grapes, bottle.producer].filter(Boolean).join(' · ')}
       </SheetHeader>
 
       <section className="flex flex-col gap-5 border-b p-6">

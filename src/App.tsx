@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ComponentProps, FormEvent, ReactNode } from 'react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { Plus } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { BatchAdd } from './components/BatchAdd'
 import { BottleForm } from './components/BottleForm'
-import { Journal, JournalForm } from './components/Journal'
+import { BuyPage, JournalForm, PalatePage } from './components/Journal'
 import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
-import { CellarSummary, DontMiss, TimelineView, WineList } from './components/views'
+import { CellarSummary, FilterChip, ReadyToDrink, TimelineView, WineList } from './components/views'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
 import { SHOWCASE_CELLAR, showcaseBottles } from './lib/showcase'
@@ -17,7 +17,8 @@ import { useFirebaseStore, useLocalStore } from './lib/store'
 import type { Role, Store } from './lib/store'
 import { STATUS_ORDER, drinkingWindow } from './lib/windows'
 import type { WindowStatus } from './lib/windows'
-import type { Bottle, Cellar } from './types'
+import type { Bottle, Cellar, Tasting } from './types'
+import { WINE_TYPES } from './types'
 import { lang, setLang, t } from './lib/i18n'
 
 const DEFAULT_TITLE = 'CAVE SOBRI'
@@ -99,12 +100,19 @@ function Account({ email }: { email: string }) {
   )
 }
 
-type View = 'cellar' | 'journal' | 'sommelier'
+type View = 'cellar' | 'sommelier' | 'palate' | 'buy'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'cellar', label: t('Cellar') },
-  { id: 'journal', label: t('Journal') },
-  { id: 'sommelier', label: t('Sommelier') },
+  { id: 'sommelier', label: t('AI Sommelier') },
+  { id: 'palate', label: t('My palate') },
+  { id: 'buy', label: t('Buy') },
 ]
+
+// Accents and case do not matter when searching: "dao" finds "Dão".
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// The cellar picker's first choice: all of the person's own cellars together.
+const MINE = 'mine'
 
 type Layout = 'list' | 'timeline'
 const LAYOUTS: { id: Layout; label: string }[] = [
@@ -244,8 +252,10 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   const [view, setView] = useState<View>(SHARED_LINK ? 'sommelier' : 'cellar')
   const [layout, setLayout] = useState<Layout>('list')
   const [status, setStatus] = useState<WindowStatus | null>(null)
-  // The cellars being looked at. None chosen means all of them.
-  const [chosen, setChosen] = useState<string[]>([])
+  // Which cellar is shown: all of the person's own, or one of theirs or one shared with them.
+  const [cellarId, setCellarId] = useState(MINE)
+  const [query, setQuery] = useState('')
+  const [type, setType] = useState<string>('')
   const [panel, setPanel] = useState<Panel>(null)
   const title = profile.title?.trim() || DEFAULT_TITLE
 
@@ -255,31 +265,86 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
     document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', document.title)
   }, [title])
 
-  // A chosen cellar that has since been deleted no longer counts.
-  const shown = chosen.filter((id) => data.cellars.some((c) => c.id === id))
-  const shownKey = shown.join(',')
-  const inCellar = useMemo(() => {
-    const ids = shownKey.split(',')
-    return data.bottles.filter((b) => shownKey === '' || ids.includes(b.cellarId))
-  }, [data.bottles, shownKey])
+  const editableCellars = data.cellars.filter((c) => store.canEdit(c.id))
+  const myBottles = data.bottles.filter((b) => store.canEdit(b.cellarId))
+  // A cellar that has since been deleted falls back to all of the person's own.
+  const selected = data.cellars.find((c) => c.id === cellarId)
+  const selectedEditable = selected !== undefined && store.canEdit(selected.id)
+  const inCellar = useMemo(
+    () => data.bottles.filter((b) => (selected ? b.cellarId === selected.id : store.canEdit(b.cellarId))),
+    [data.bottles, selected, store],
+  )
+  const searching = query.trim() !== '' || type !== ''
   const visible = useMemo(() => {
+    const words = plain(query).split(/\s+/).filter(Boolean)
     const rank = (b: Bottle) => STATUS_ORDER.indexOf(drinkingWindow(b).status)
     const until = (b: Bottle) => drinkingWindow(b).dates?.drinkUntil ?? Infinity
     return inCellar
       .filter((b) => status === null || drinkingWindow(b).status === status)
+      .filter((b) => type === '' || b.type === type)
+      .filter((b) => {
+        const text = plain([b.name, b.producer, b.region, t(b.region), b.grapes, b.vintage, t(b.type), b.location].join(' '))
+        return words.every((w) => text.includes(w))
+      })
       .sort((a, b) => rank(a) - rank(b) || until(a) - until(b))
-  }, [inCellar, status])
-
-  const editableCellars = data.cellars.filter((c) => store.canEdit(c.id))
-  const myBottles = data.bottles.filter((b) => store.canEdit(b.cellarId))
-  // Sharing and deleting act on one cellar, so they show when exactly one is chosen.
-  const selected = shown.length === 1 ? data.cellars.find((c) => c.id === shown[0]) : undefined
-  const selectedEditable = selected !== undefined && store.canEdit(selected.id)
-  const toggle = (id: string) => setChosen(shown.includes(id) ? shown.filter((c) => c !== id) : [...shown, id])
+  }, [inCellar, status, type, query])
+  const typesHere = WINE_TYPES.filter((w) => inCellar.some((b) => b.type === w))
+  const cellarName = (b: Bottle) => t(data.cellars.find((c) => c.id === b.cellarId)?.name ?? '')
   const cellarView = view === 'cellar'
   const detail = panel?.kind === 'detail' ? data.bottles.find((b) => b.id === panel.id) : undefined
   const sharing = panel?.kind === 'share' ? data.cellars.find((c) => c.id === panel.cellarId) : undefined
   const select = (b: Bottle) => setPanel({ kind: 'detail', id: b.id })
+
+  // To buy and the cellar meet here: a recommended wine goes on the list, a bought one into a cellar.
+  const saveTasting = (entry: Tasting, photo: string | null | undefined) => {
+    store.saveJournal({ ...store.journal, entries: [entry, ...store.journal.entries.filter((e) => e.id !== entry.id)] })
+    if (photo !== undefined) store.savePhoto(entry.id, photo)
+  }
+  const saveToBuy = (wine: string, price: string) =>
+    saveTasting(
+      {
+        id: crypto.randomUUID(),
+        date: new Date().toISOString(),
+        wine,
+        type: 'Red',
+        region: 'Douro',
+        tags: [],
+        note: t('Suggested by the AI Sommelier'),
+        stars: null,
+        price: Number(price.replace(/[^\d.,]/g, '').replace(',', '.')) || null,
+        wantToBuy: true,
+      },
+      undefined,
+    )
+  const bought = (entry: Tasting) => {
+    const target = selectedEditable ? selected : editableCellars[0]
+    const bottle: Bottle = {
+      id: crypto.randomUUID(),
+      cellarId: target.id,
+      producer: entry.producer ?? '',
+      name: entry.wine,
+      vintage: entry.vintage ?? null,
+      type: entry.type,
+      region: entry.region,
+      tier: 'Everyday',
+      quantity: 1,
+      priceToday: entry.price ?? null,
+      pricePaid: entry.price ?? null,
+      location: '',
+      notes: entry.note,
+      openings: [],
+      addedAt: new Date().toISOString(),
+      window: null,
+      label: null,
+      structure: entry.structure ?? null,
+      thumb: store.photos[entry.id] ?? null,
+    }
+    store.putBottle(bottle)
+    store.saveJournal({ ...store.journal, entries: store.journal.entries.map((e) => (e.id === entry.id ? { ...e, wantToBuy: false } : e)) })
+    setView('cellar')
+    setCellarId(target.id)
+    setPanel({ kind: 'detail', id: bottle.id })
+  }
 
   const addCellar = () => {
     const name = window.prompt(t('Name of the new cellar'))?.trim()
@@ -315,7 +380,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           </div>
         </div>
         <nav aria-label="Views" className="border-y">
-          <div className="mx-auto flex max-w-6xl justify-center gap-5 overflow-x-auto px-5 sm:gap-8">
+          <div className="mx-auto flex max-w-6xl justify-between gap-3 overflow-x-auto px-4 sm:justify-center sm:gap-8">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
@@ -343,16 +408,30 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           </p>
         )}
 
-        {view === 'journal' && (
-          <Journal
+        {view === 'palate' && (
+          <PalatePage
             journal={store.journal}
+            photos={store.photos}
             bottles={myBottles}
             friendJournals={store.friendJournals}
             canShare={firebaseEnabled}
             profile={profile}
             onSave={store.saveJournal}
+            onSavePhoto={store.savePhoto}
             onSaveProfile={store.saveProfile}
             onSelectBottle={(id) => setPanel({ kind: 'detail', id })}
+          />
+        )}
+
+        {view === 'buy' && (
+          <BuyPage
+            journal={store.journal}
+            photos={store.photos}
+            profile={profile}
+            onSave={store.saveJournal}
+            onSavePhoto={store.savePhoto}
+            onSaveProfile={store.saveProfile}
+            onBought={bought}
           />
         )}
 
@@ -365,56 +444,114 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
             profile={profile}
             sharedLink={SHARED_LINK}
             onSelect={select}
+            onSaveToBuy={saveToBuy}
+            onFeedback={(f) => store.saveProfile({ ...profile, feedback: [f, ...(profile.feedback ?? [])].slice(0, 50) })}
           />
         )}
 
         {cellarView && (
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Cellars to show">
-              <Chip active={shown.length === 0} onClick={() => setChosen([])}>
-                {t('All cellars')}
-              </Chip>
-              {data.cellars.map((c) => (
-                <Chip key={c.id} active={shown.includes(c.id)} onClick={() => toggle(c.id)}>
-                  {t(c.name)}
-                  {!store.canEdit(c.id) && <span className="text-[10px] uppercase tracking-wider opacity-60">{t('view')}</span>}
-                </Chip>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-1 text-sm">
-              <Button variant="ghost" className="h-8" onClick={addCellar}>
-                {t('New cellar')}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <select
+                aria-label={t('Cellar')}
+                value={selected ? selected.id : MINE}
+                onChange={(e) => {
+                  setCellarId(e.target.value)
+                  setStatus(null)
+                }}
+                className="sb-title h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm outline-none focus-visible:border-foreground"
+              >
+                <option value={MINE}>
+                  {t('All my cellars')} · {myBottles.reduce((n, b) => n + b.quantity, 0)}
+                </option>
+                {editableCellars.length > 1 && (
+                  <optgroup label={t('My cellars')}>
+                    {editableCellars.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {t(c.name)} · {data.bottles.filter((b) => b.cellarId === c.id).reduce((n, b) => n + b.quantity, 0)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {data.cellars.some((c) => !store.canEdit(c.id)) && (
+                  <optgroup label={t('Shared with me')}>
+                    {data.cellars
+                      .filter((c) => !store.canEdit(c.id))
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {t(c.name)}
+                        </option>
+                      ))}
+                  </optgroup>
+                )}
+              </select>
+              <Button variant="outline" className="h-11" onClick={addCellar} aria-label={t('New cellar')}>
+                <Plus aria-hidden="true" />
+                <span className="hidden sm:inline">{t('New cellar')}</span>
               </Button>
-              {!data.cellars.some((c) => c.name === SHOWCASE_CELLAR) && (
-                <Button variant="ghost" className="h-8" onClick={() => store.addCellar(SHOWCASE_CELLAR, showcaseBottles())}>
-                  {t('Add showcase wines')}
-                </Button>
-              )}
-              {store.shareCellar && selectedEditable && (
-                <Button variant="ghost" className="h-8" onClick={() => setPanel({ kind: 'share', cellarId: selected.id })}>
-                  {t('Share')}
-                </Button>
-              )}
-              {selectedEditable && editableCellars.length > 1 && (
-                <Button variant="danger" className="h-8" onClick={removeCellar}>
-                  {t('Delete cellar')}
-                </Button>
-              )}
             </div>
-            {selected && !selectedEditable && (
-              <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('Search: wine, producer, region, grape, year')}
+                className="h-11 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-foreground"
+              />
+            </label>
+            {typesHere.length > 1 && (
+              <div className="-mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label={t('Type')}>
+                <FilterChip active={type === ''} onClick={() => setType('')}>
+                  {t('All types')}
+                </FilterChip>
+                {typesHere.map((w) => (
+                  <FilterChip key={w} active={type === w} onClick={() => setType(type === w ? '' : w)}>
+                    {t(w)}
+                  </FilterChip>
+                ))}
+              </div>
+            )}
+            {selected && (
+              <div className="flex flex-wrap items-center gap-1 text-sm">
+                {selectedEditable ? (
+                  <>
+                    {store.shareCellar && (
+                      <Button variant="ghost" className="h-8" onClick={() => setPanel({ kind: 'share', cellarId: selected.id })}>
+                        {t('Share')}
+                      </Button>
+                    )}
+                    {editableCellars.length > 1 && (
+                      <Button variant="danger" className="h-8" onClick={removeCellar}>
+                        {t('Delete cellar')}
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>
+                )}
+              </div>
+            )}
+            {!data.cellars.some((c) => c.name === SHOWCASE_CELLAR) && (
+              <button
+                type="button"
+                onClick={() => store.addCellar(SHOWCASE_CELLAR, showcaseBottles())}
+                className="self-start text-xs text-muted-foreground underline underline-offset-4"
+              >
+                {t('Add showcase wines')}
+              </button>
             )}
           </div>
         )}
 
         {cellarView && <CellarSummary bottles={inCellar} activeStatus={status} onStatusChange={setStatus} />}
 
-        {cellarView && status === null && <DontMiss bottles={inCellar} onSelect={select} />}
+        {cellarView && !searching && status === null && <ReadyToDrink bottles={inCellar} onSelect={select} />}
 
         <section aria-labelledby="bottles" className={cn('flex flex-col gap-5 border-t pt-8', !cellarView && 'hidden')}>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 id="bottles" className="sb-title text-xl">
-              {status ? t(status) : t(layout === 'list' ? 'All wines' : 'Drinking timeline')}
+              {status ? t(status) : searching ? t('Results') : t(layout === 'list' ? 'All wines' : 'Drinking timeline')}
             </h2>
             <div className="flex items-center gap-4">
               <span className="text-xs uppercase tracking-widest text-muted-foreground">
@@ -431,7 +568,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           </div>
 
           {layout === 'list' ? (
-            <WineList bottles={visible} onSelect={select} />
+            <WineList bottles={visible} onSelect={select} cellarOf={!selected && editableCellars.length > 1 ? cellarName : undefined} />
           ) : (
             <TimelineView bottles={visible} onSelect={select} />
           )}
@@ -495,7 +632,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           <BottleForm
             bottle={panel.bottle}
             cellars={editableCellars}
-            defaultCellarId={shown.find((id) => store.canEdit(id)) ?? editableCellars[0].id}
+            defaultCellarId={selectedEditable ? selected.id : editableCellars[0].id}
             onSave={(bottle) => {
               store.putBottle(bottle)
               setStatus(null)
@@ -514,10 +651,10 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         {panel?.kind === 'batch' && (
           <BatchAdd
             cellars={editableCellars}
-            defaultCellarId={shown.find((id) => store.canEdit(id)) ?? editableCellars[0].id}
+            defaultCellarId={selectedEditable ? selected.id : editableCellars[0].id}
             onAdd={(bottles, cellarId) => {
               bottles.forEach(store.putBottle)
-              setChosen([cellarId])
+              setCellarId(cellarId)
               setStatus(null)
               setPanel(null)
               setView('cellar')
@@ -527,10 +664,10 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         {panel?.kind === 'tasting' && (
           <JournalForm
             entry={null}
-            onSave={(entry) => {
-              store.saveJournal({ ...store.journal, entries: [entry, ...store.journal.entries] })
+            onSave={(entry, photo) => {
+              saveTasting(entry, photo)
               setPanel(null)
-              setView('journal')
+              setView(entry.stars ? 'palate' : 'buy')
             }}
           />
         )}

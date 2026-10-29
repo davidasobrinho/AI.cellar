@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { ArrowUpRight, Camera, Loader2, X } from 'lucide-react'
+import { ArrowUpRight, Camera, Loader2, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { aiEnabled, resizeToDataUrl } from '../lib/ai'
 import { askSommelier } from '../lib/sommelier'
 import type { Advice, Place } from '../lib/sommelier'
-import type { Bottle, Profile, Tasting } from '../types'
+import type { Bottle, Profile, SommelierFeedback, Tasting } from '../types'
 import { Button, Field, SectionTitle, cn } from './ui'
 import { t } from '../lib/i18n'
 
@@ -26,9 +26,16 @@ interface Props {
   // A link shared to the app from another app, such as the menu page a QR code opened.
   sharedLink?: string
   onSelect: (bottle: Bottle) => void
+  // Keep a recommended wine on the list to buy.
+  onSaveToBuy: (wine: string, price: string) => void
+  // Whether an answer helped, so the sommelier learns from it.
+  onFeedback: (feedback: SommelierFeedback) => void
 }
 
-export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSelect }: Props) {
+export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSelect, onSaveToBuy, onFeedback }: Props) {
+  const [saved, setSaved] = useState<string[]>([])
+  const [helped, setHelped] = useState<boolean | null>(null)
+  const [feedbackNote, setFeedbackNote] = useState('')
   const [place, setPlace] = useState<Place>(sharedLink ? 'restaurant' : 'home')
   const [link, setLink] = useState(sharedLink ?? '')
   const [listText, setListText] = useState('')
@@ -58,6 +65,9 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
     setAsking(true)
     setError(null)
     setAdvice(null)
+    setSaved([])
+    setHelped(null)
+    setFeedbackNote('')
     try {
       setAdvice(await askSommelier({ place, food, occasion, budget, photos, link, listText }, bottles, rated, journal, profile))
     } catch (err) {
@@ -76,7 +86,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
     <section aria-labelledby="sommelier" className="mx-auto flex w-full max-w-2xl flex-col gap-8">
       <div className="flex flex-col items-center gap-2 text-center">
         <h2 id="sommelier" className="sb-title text-xl">
-          {t('Your sommelier')}
+          {t('AI Sommelier')}
         </h2>
         <p className="text-sm text-muted-foreground">{t('What to open, what to order, what to buy. For this meal and this moment.')}</p>
       </div>
@@ -201,7 +211,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
                   <span className="sb-title text-[15px]">{pick.wine}</span>
                   <p className="text-sm">{pick.why}</p>
                   {pick.serving && <p className="text-xs text-muted-foreground">{pick.serving}</p>}
-                  {bottle && (
+                  {bottle ? (
                     <button
                       type="button"
                       onClick={() => onSelect(bottle)}
@@ -209,6 +219,18 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
                     >
                       {t('Open its sheet')}
                       <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={saved.includes(pick.wine)}
+                      onClick={() => {
+                        onSaveToBuy(pick.wine, pick.price)
+                        setSaved((all) => [...all, pick.wine])
+                      }}
+                      className="self-start text-xs text-primary underline underline-offset-4 disabled:text-muted-foreground disabled:no-underline"
+                    >
+                      {t(saved.includes(pick.wine) ? 'Saved to To buy' : 'Save to To buy')}
                     </button>
                   )}
                 </li>
@@ -218,9 +240,40 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
           <p className="border-l-2 border-primary bg-muted/70 p-3 text-sm">
             <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{t('Based on your taste')}</span>
             <br />
-            {advice.basedOn || t('Nothing personal yet, so this is general advice. Rate some wines in your Journal to change that.')}
+            {advice.basedOn || t('Nothing personal yet, so this is general advice. Rate some wines in My palate to change that.')}
           </p>
           {advice.caution && <p className="border border-dashed p-3 text-sm text-muted-foreground">{advice.caution}</p>}
+          <div className="flex flex-col gap-3 border-t pt-5">
+            <SectionTitle>{t('Did this help?')}</SectionTitle>
+            {helped === null ? (
+              <>
+                <Field label={t('Anything to add (optional)')} value={feedbackNote} onChange={setFeedbackNote} />
+                <div className="flex gap-2">
+                  {[true, false].map((yes) => (
+                    <Button
+                      key={String(yes)}
+                      variant="outline"
+                      onClick={() => {
+                        onFeedback({
+                          date: new Date().toISOString(),
+                          question: [PLACES.find((p) => p.id === place)?.label, food, occasion].filter(Boolean).join(' · '),
+                          topPick: advice.picks[0]?.wine ?? '',
+                          helpful: yes,
+                          note: feedbackNote.trim(),
+                        })
+                        setHelped(yes)
+                      }}
+                    >
+                      {yes ? <ThumbsUp aria-hidden="true" /> : <ThumbsDown aria-hidden="true" />}
+                      {t(yes ? 'Yes' : 'No')}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('Thanks. It is saved in My palate and shapes the next answers.')}</p>
+            )}
+          </div>
           <p className="text-xs text-muted-foreground">{t('Advice from an AI model. It can be wrong, so trust your own taste.')}</p>
         </div>
       )}

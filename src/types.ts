@@ -88,6 +88,8 @@ export interface Tasting extends Rated {
   tags: string[]
   note: string
   // Added with the journal, so early entries do not have these.
+  // The company behind the wine, such as Symington or Sogrape. Not part of its name.
+  producer?: string
   vintage?: number | null
   price?: number | null
   // Where it was drunk or bought: a restaurant, a friend's, a shop.
@@ -105,6 +107,27 @@ export interface Profile {
   tastings: Tasting[]
   // The name in the header, such as "CAVE MARIA".
   title?: string
+  // What a good deal looks like, for the list of wines to buy and a future buying agent.
+  buying?: BuyingRules
+  // What the person said about the sommelier's answers, newest first.
+  feedback?: SommelierFeedback[]
+}
+
+export interface BuyingRules {
+  // Euros a month for buying wine. Null when not set.
+  monthlyBudget: number | null
+  // In the person's own words: what a good deal is, what the cellar needs.
+  rules: string
+}
+
+export interface SommelierFeedback {
+  date: string
+  // The question as asked: where, what food, what occasion.
+  question: string
+  // The wine the sommelier put first.
+  topPick: string
+  helpful: boolean
+  note: string
 }
 
 // One person's wine journal. Readable by the friends listed in it.
@@ -163,6 +186,8 @@ export interface Bottle {
   label?: LabelDetails | null
   // Set for this wine by a label reading. Without it, estimated from the style.
   structure?: Structure | null
+  // A small photo of the label, as a JPEG data URL, kept with the bottle itself.
+  thumb?: string | null
 }
 
 export interface Cellar {

@@ -19,8 +19,8 @@ const scale = (description: string) => Schema.integer({ description: `${descript
 
 // What can be read or estimated for any wine, from its front label alone.
 const wineFields = {
-    producer: text('Producer or estate, as printed'),
-    name: text('Wine name as printed, without producer or vintage'),
+    producer: text('The company behind the wine, such as Symington, Sogrape or Esporão. Empty if it is the same as the estate in the name'),
+    name: text('The wine as a shop or Vivino lists it, with its estate or brand and without the vintage: "Altano Reserva", "Soalheiro Alvarinho", "Quinta dos Carvalhais Reserva", "Valle Pradinhos"'),
     vintage: year('Harvest year. 0 when the label shows none'),
     type: Schema.enumString({ enum: [...WINE_TYPES] }),
     region: Schema.enumString({

@@ -86,10 +86,14 @@ export function tasteText(bottles: Bottle[], journal: Tasting[], profile: Profil
   })
   const wanted = journal.filter((t) => t.wantToBuy).map((t) => t.wine)
   const shape = palateInWords(palate(rated))
+  const feedback = (profile.feedback ?? [])
+    .slice(0, 10)
+    .map((f) => `${f.helpful ? 'Helpful' : 'Not helpful'}: you suggested ${f.topPick || 'nothing'} for ${f.question}${f.note ? `. I said: "${f.note}"` : ''}`)
   return [
     profile.about ? `In my own words: ${profile.about}` : '',
     lines.length ? `Wines I rated, out of 5 stars (${lines.length}):\n${lines.join('\n')}` : 'I have not rated any wines yet.',
     wanted.length ? `Wines I want to buy: ${wanted.join('; ')}` : '',
+    feedback.length ? `What I said about your earlier advice (newest first):\n${feedback.join('\n')}` : '',
     shape.length ? `What my ratings add up to:\n${shape.join('\n')}` : '',
   ]
     .filter(Boolean)

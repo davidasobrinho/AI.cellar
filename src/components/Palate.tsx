@@ -19,27 +19,21 @@ export function PalateSummary({ rated, profile, onSave }: { rated: RatedWine[]; 
   const mine = palate(rated)
 
   return (
-    <section aria-label={t('Your palate')} className="flex flex-col gap-5 border-y py-6">
+    <section aria-label={t('Your palate')} className="flex flex-col gap-4 border-y py-5">
       <div className="flex items-baseline justify-between gap-4">
         <SectionTitle>{t(example ? "Example: João's palate" : 'Your palate')}</SectionTitle>
-        <span className="text-xs text-muted-foreground">
-          {t('{n} rated · {strength}', { n: rated.length, strength: strength(rated.length) })}
-        </span>
+        <span className="text-xs text-muted-foreground">{strength(rated.length)}</span>
       </div>
 
       {example ? (
         <>
           <PalateGraph shape={palate(samplePalate())} />
-          <p className="text-center text-xs text-muted-foreground">
-            {t("Built from ten wines João's newsletter scored 5 out of 5, counted as liked. Their structure values are rough estimates.")}
-          </p>
+
         </>
       ) : mine.liked || mine.disliked ? (
         <>
           <PalateGraph shape={mine} />
-          <p className="text-center text-xs text-muted-foreground">
-            {t('Wines of 4 or 5 stars count as liked, 1 or 2 as disliked. A wine read from its label uses its own values; any other uses an estimate for its type and region.')}
-          </p>
+
         </>
       ) : (
         <p className="border-l-2 border-primary bg-muted/70 p-4 text-sm text-muted-foreground">

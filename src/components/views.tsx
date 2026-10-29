@@ -4,10 +4,10 @@ import { BAND_LABELS, cellarValue, priceBand } from '../lib/price'
 import type { PriceBand } from '../lib/price'
 import { STATUS_ORDER, drinkingWindow } from '../lib/windows'
 import type { WindowStatus } from '../lib/windows'
-import type { Bottle } from '../types'
+import type { Bottle, Cellar } from '../types'
 import { STATUS_BG, StatusBadge, Sticker, WindowBar } from './status'
 import { cn } from './ui'
-import { WineCard, bottleCard, producerNote, wineTitle } from './WineCard'
+import { Thumb, WineCard, bottleCard, producerNote, wineTitle } from './WineCard'
 
 const YEAR = new Date().getFullYear()
 const wholeEuros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
@@ -257,5 +257,136 @@ export function TimelineView({ bottles, onSelect }: { bottles: Bottle[]; onSelec
         </div>
       </div>
     </div>
+  )
+}
+
+// The cellars as photo cards, two to a row, like collections in Vivino.
+export function CellarGrid({
+  cellars,
+  bottles,
+  canEdit,
+  onOpen,
+}: {
+  cellars: Cellar[]
+  bottles: Bottle[]
+  canEdit: (cellarId: string) => boolean
+  onOpen: (cellarId: string) => void
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-6">
+      {cellars.map((c) => {
+        const inside = bottles.filter((b) => b.cellarId === c.id)
+        const photos = inside.map((b) => b.thumb).filter((p): p is string => Boolean(p))
+        const count = inside.reduce((n, b) => n + b.quantity, 0)
+        return (
+          <li key={c.id}>
+            <button type="button" onClick={() => onOpen(c.id)} className="flex w-full flex-col gap-2 text-left">
+              <span className="relative block aspect-square w-full overflow-hidden rounded-md bg-muted">
+                {photos.length >= 4 ? (
+                  <span className="grid size-full grid-cols-2 grid-rows-2 gap-0.5">
+                    {photos.slice(0, 4).map((p, i) => (
+                      <img key={i} src={p} alt="" loading="lazy" className="size-full object-cover" />
+                    ))}
+                  </span>
+                ) : photos.length > 0 ? (
+                  <img src={photos[0]} alt="" loading="lazy" className="size-full object-cover" />
+                ) : (
+                  <span className="flex size-full items-center justify-center">
+                    <Thumb type={inside[0]?.type ?? 'Red'} className="size-16 bg-transparent" />
+                  </span>
+                )}
+                {!canEdit(c.id) && (
+                  <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[10px] uppercase tracking-wider">
+                    {t('view')}
+                  </span>
+                )}
+              </span>
+              <span className="sb-title text-[15px] leading-tight">{t(c.name)}</span>
+              <span className="-mt-1.5 text-[13px] text-muted-foreground">
+                {count} {t(count === 1 ? 'bottle' : 'bottles')}
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// What the colours mean, price stickers and the drinking timeline: at the bottom, out of the way.
+export function CellarDetails({ bottles, onSelect }: { bottles: Bottle[]; onSelect: Select }) {
+  const value = cellarValue(bottles)
+  const count = (of: Bottle[]) => of.reduce((sum, b) => sum + b.quantity, 0)
+  const counts = STATUS_ORDER.map((status) => ({
+    status,
+    n: count(bottles.filter((b) => drinkingWindow(b).status === status)),
+  })).filter(({ n }) => n > 0)
+  const bands = (Object.keys(BAND_LABELS) as PriceBand[]).map((band) => ({
+    band,
+    n: count(bottles.filter((b) => priceBand(b.priceToday) === band)),
+  }))
+  if (value.bottles === 0) return null
+
+  return (
+    <details className="group border-t pt-5">
+      <summary className="sb-title flex cursor-pointer list-none items-center justify-between text-sm">
+        {t('Details')}
+        <span className="text-xs font-normal normal-case text-muted-foreground group-open:hidden">{t('Colours, prices, timeline')}</span>
+      </summary>
+      <div className="mt-5 flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
+          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('Drinking window')}</span>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            {counts.map(({ status, n }) => (
+              <div key={status} className={cn(STATUS_BG[status], 'h-full')} style={{ width: `${(n / value.bottles) * 100}%` }} />
+            ))}
+          </div>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            {counts.map(({ status, n }) => (
+              <li key={status} className="flex items-center gap-2">
+                <span className={cn('size-2 rounded-full', STATUS_BG[status])} aria-hidden="true" />
+                {t(status)}
+                <span className="tabular-nums text-foreground">{n}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-3">
+          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('Price stickers')}</span>
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            {bands.map(({ band, n }) => (
+              <li key={band} className="flex items-center gap-2">
+                <Sticker price={band === 'green' ? 0 : band === 'blue' ? 10 : 31} />
+                {BAND_LABELS[band]}
+                <span className="tabular-nums text-foreground">{n}</span>
+              </li>
+            ))}
+            {value.average !== null && (
+              <li>
+                {t('Average bottle')} <span className="tabular-nums text-foreground">{wholeEuros.format(value.average)}</span>
+              </li>
+            )}
+          </ul>
+        </div>
+        <div className="flex flex-col gap-3">
+          <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('Drinking timeline')}</span>
+          <TimelineView bottles={bottles} onSelect={onSelect} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-5 bg-cork/45" aria-hidden="true" />
+              {t('Drinking window')}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-5 bg-status-peak" aria-hidden="true" />
+              {t('Peak')}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-3 w-0.5 bg-foreground" aria-hidden="true" />
+              {t('Today')}
+            </span>
+          </div>
+        </div>
+      </div>
+    </details>
   )
 }

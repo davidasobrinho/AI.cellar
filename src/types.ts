@@ -96,6 +96,8 @@ export interface Tasting extends Rated {
   place?: string
   wantToBuy?: boolean
   structure?: Structure | null
+  // What it costs today, from Garrafeira Nacional or Vivino, with where it was found.
+  marketPrice?: { value: number; source: string; url: string; checkedAt: string } | null
 }
 
 // One person's taste. It belongs to the account, not to a cellar, and only

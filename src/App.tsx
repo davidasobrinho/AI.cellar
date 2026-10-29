@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { ComponentProps, FormEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { Plus, Search } from 'lucide-react'
+import { Camera, ChevronLeft, Plus, Search, ShoppingBag, Sparkles, Star, Wine } from 'lucide-react'
 import { BatchAdd } from './components/BatchAdd'
 import { BottleForm } from './components/BottleForm'
 import { BuyPage, JournalForm, PalatePage } from './components/Journal'
 import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
-import { CellarSummary, FilterChip, ReadyToDrink, TimelineView, WineList } from './components/views'
+import { CellarDetails, CellarGrid, FilterChip, WineList } from './components/views'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
+import { cellarValue, euros } from './lib/price'
 import { SHOWCASE_CELLAR, showcaseBottles } from './lib/showcase'
 import { useFirebaseStore, useLocalStore } from './lib/store'
 import type { Role, Store } from './lib/store'
@@ -101,24 +102,20 @@ function Account({ email }: { email: string }) {
 }
 
 type View = 'cellar' | 'sommelier' | 'palate' | 'buy'
-const VIEWS: { id: View; label: string }[] = [
-  { id: 'cellar', label: t('Cellar') },
-  { id: 'sommelier', label: t('AI Sommelier') },
-  { id: 'palate', label: t('My palate') },
-  { id: 'buy', label: t('Buy') },
+// The bottom bar: two tabs, the add button in the middle, two tabs.
+const VIEWS: { id: View; label: string; icon: typeof Wine }[] = [
+  { id: 'cellar', label: t('Cellar'), icon: Wine },
+  { id: 'sommelier', label: t('AI Sommelier'), icon: Sparkles },
+  { id: 'palate', label: t('My palate'), icon: Star },
+  { id: 'buy', label: t('Buy'), icon: ShoppingBag },
 ]
 
 // Accents and case do not matter when searching: "dao" finds "Dão".
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
-// The cellar picker's first choice: all of the person's own cellars together.
+// No cellar opened: the home page.
 const MINE = 'mine'
-
-type Layout = 'list' | 'timeline'
-const LAYOUTS: { id: Layout; label: string }[] = [
-  { id: 'list', label: t('List') },
-  { id: 'timeline', label: t('Timeline') },
-]
+const cellarView_ = (view: View) => view === 'cellar'
 
 type Panel =
   | { kind: 'add' }
@@ -127,6 +124,7 @@ type Panel =
   | { kind: 'tasting' }
   | { kind: 'batch' }
   | { kind: 'share'; cellarId: string }
+  | { kind: 'newCellar' }
   | null
 
 // The one way to add a wine: it either goes in a cellar or in the journal.
@@ -157,21 +155,6 @@ function AddChooser({ onCellar, onBatch, onJournal }: { onCellar: () => void; on
         ))}
       </div>
     </div>
-  )
-}
-
-function Chip({ active, className, ...props }: ComponentProps<'button'> & { active: boolean }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      className={cn(
-        'inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition-colors',
-        active ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40',
-        className,
-      )}
-      {...props}
-    />
   )
 }
 
@@ -247,11 +230,35 @@ function ShareForm({ cellar, account, store }: { cellar: Cellar; account?: strin
   )
 }
 
+// A cellar is a place: a rack at home, a wine fridge, a family member's cellar.
+function NewCellarForm({ onCreate }: { onCreate: (name: string) => void }) {
+  const [name, setName] = useState('')
+  return (
+    <form
+      className="flex flex-col"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (name.trim()) onCreate(name.trim())
+      }}
+    >
+      <SheetHeader eyebrow={t('Cellar')} title={t('New cellar')}>
+        {t('A rack at home, a wine fridge, a family cellar. Each one can be shared on its own.')}
+      </SheetHeader>
+      <section className="flex flex-col gap-4 p-6">
+        <Field label={t('Name of the new cellar')} value={name} onChange={setName} required autoFocus />
+        <Button type="submit" className="h-11">
+          {t('Create')}
+        </Button>
+      </section>
+    </form>
+  )
+}
+
 function CellarApp({ store, account }: { store: Store; account?: string }) {
   const { data, profile } = store
   const [view, setView] = useState<View>(SHARED_LINK ? 'sommelier' : 'cellar')
-  const [layout, setLayout] = useState<Layout>('list')
-  const [status, setStatus] = useState<WindowStatus | null>(null)
+  // 'auto' picks "At peak" when there is any, so the home page opens on what to drink now.
+  const [statusChoice, setStatus] = useState<WindowStatus | null | 'auto'>('auto')
   // Which cellar is shown: all of the person's own, or one of theirs or one shared with them.
   const [cellarId, setCellarId] = useState(MINE)
   const [query, setQuery] = useState('')
@@ -270,27 +277,46 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   // A cellar that has since been deleted falls back to all of the person's own.
   const selected = data.cellars.find((c) => c.id === cellarId)
   const selectedEditable = selected !== undefined && store.canEdit(selected.id)
+  const several = data.cellars.length > 1
+  const searching = query.trim() !== ''
+  // With several cellars, the home page shows them as cards and a search covers them all.
+  // With one, the home page is that cellar.
+  const showGrid = cellarView_(view) && several && !selected && !searching
   const inCellar = useMemo(
-    () => data.bottles.filter((b) => (selected ? b.cellarId === selected.id : store.canEdit(b.cellarId))),
-    [data.bottles, selected, store],
+    () => (selected ? data.bottles.filter((b) => b.cellarId === selected.id) : several ? data.bottles : myBottles),
+    [data.bottles, selected, several, myBottles],
   )
-  const searching = query.trim() !== '' || type !== ''
-  const visible = useMemo(() => {
+  const scoped = useMemo(() => {
     const words = plain(query).split(/\s+/).filter(Boolean)
-    const rank = (b: Bottle) => STATUS_ORDER.indexOf(drinkingWindow(b).status)
-    const until = (b: Bottle) => drinkingWindow(b).dates?.drinkUntil ?? Infinity
     return inCellar
-      .filter((b) => status === null || drinkingWindow(b).status === status)
       .filter((b) => type === '' || b.type === type)
       .filter((b) => {
         const text = plain([b.name, b.producer, b.region, t(b.region), b.grapes, b.vintage, t(b.type), b.location].join(' '))
         return words.every((w) => text.includes(w))
       })
+  }, [inCellar, type, query])
+  const statusCounts = STATUS_ORDER.map((st) => ({
+    status: st,
+    n: scoped.filter((b) => drinkingWindow(b).status === st).reduce((n, b) => n + b.quantity, 0),
+  })).filter(({ n }) => n > 0)
+  const status =
+    statusChoice === 'auto' ? (!searching && statusCounts.some((c) => c.status === 'At peak') ? 'At peak' : null) : statusChoice
+  const visible = useMemo(() => {
+    const until = (b: Bottle) => drinkingWindow(b).dates?.drinkUntil ?? Infinity
+    const rank = (b: Bottle) => STATUS_ORDER.indexOf(drinkingWindow(b).status)
+    return scoped
+      .filter((b) => status === null || drinkingWindow(b).status === status)
       .sort((a, b) => rank(a) - rank(b) || until(a) - until(b))
-  }, [inCellar, status, type, query])
+  }, [scoped, status])
   const typesHere = WINE_TYPES.filter((w) => inCellar.some((b) => b.type === w))
   const cellarName = (b: Bottle) => t(data.cellars.find((c) => c.id === b.cellarId)?.name ?? '')
-  const cellarView = view === 'cellar'
+  const mine = cellarValue(myBottles)
+  const openCellar = (id: string) => {
+    setCellarId(id)
+    setStatus('auto')
+    setType('')
+  }
+  const cellarView = cellarView_(view)
   const detail = panel?.kind === 'detail' ? data.bottles.find((b) => b.id === panel.id) : undefined
   const sharing = panel?.kind === 'share' ? data.cellars.find((c) => c.id === panel.cellarId) : undefined
   const select = (b: Bottle) => setPanel({ kind: 'detail', id: b.id })
@@ -346,10 +372,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
     setPanel({ kind: 'detail', id: bottle.id })
   }
 
-  const addCellar = () => {
-    const name = window.prompt(t('Name of the new cellar'))?.trim()
-    if (name) store.addCellar(name)
-  }
+  const addCellar = () => setPanel({ kind: 'newCellar' })
   const removeCellar = () => {
     const count = data.bottles.filter((b) => b.cellarId === selected!.id).length
     const others = (selected!.members?.length ?? 1) + (selected!.viewers?.length ?? 0) > 1
@@ -364,44 +387,14 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   }
 
   return (
-    <div className="min-h-dvh">
-      <header>
-        <div className="mx-auto grid h-24 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-5">
-          <div className="flex justify-start">
-            <ThemeToggle />
-          </div>
-          <Brand title={title} />
-          <div className="flex justify-end">
-            <Button onClick={() => setPanel({ kind: 'add' })}>
-              <Plus aria-hidden="true" />
-              <span className="hidden sm:inline">{t('Add a wine')}</span>
-              <span className="sr-only sm:hidden">{t('Add a wine')}</span>
-            </Button>
-          </div>
-        </div>
-        <nav aria-label="Views" className="border-y">
-          <div className="mx-auto flex max-w-6xl justify-between gap-3 overflow-x-auto px-4 sm:justify-center sm:gap-8">
-            {VIEWS.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => setView(v.id)}
-                aria-current={view === v.id ? 'page' : undefined}
-                className={cn(
-                  '-mb-px h-12 shrink-0 border-b-2 text-sm transition-colors',
-                  view === v.id
-                    ? 'border-foreground font-normal text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </nav>
+    <div className="min-h-dvh pb-24">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 pt-5">
+        <span className="w-10" aria-hidden="true" />
+        <Brand title={title} />
+        <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-14 px-5 py-10">
+      <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-6">
         {store.error && (
           <p role="alert" className="text-center text-sm text-destructive">
             {t('Problem')} {store.error}
@@ -427,10 +420,8 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           <BuyPage
             journal={store.journal}
             photos={store.photos}
-            profile={profile}
             onSave={store.saveJournal}
             onSavePhoto={store.savePhoto}
-            onSaveProfile={store.saveProfile}
             onBought={bought}
           />
         )}
@@ -450,72 +441,82 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         )}
 
         {cellarView && (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <select
-                aria-label={t('Cellar')}
-                value={selected ? selected.id : MINE}
-                onChange={(e) => {
-                  setCellarId(e.target.value)
-                  setStatus(null)
-                }}
-                className="sb-title h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm outline-none focus-visible:border-foreground"
-              >
-                <option value={MINE}>
-                  {t('All my cellars')} · {myBottles.reduce((n, b) => n + b.quantity, 0)}
-                </option>
-                {editableCellars.length > 1 && (
-                  <optgroup label={t('My cellars')}>
-                    {editableCellars.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {t(c.name)} · {data.bottles.filter((b) => b.cellarId === c.id).reduce((n, b) => n + b.quantity, 0)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {data.cellars.some((c) => !store.canEdit(c.id)) && (
-                  <optgroup label={t('Shared with me')}>
-                    {data.cellars
-                      .filter((c) => !store.canEdit(c.id))
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {t(c.name)}
-                        </option>
-                      ))}
-                  </optgroup>
-                )}
-              </select>
-              <Button variant="outline" className="h-11" onClick={addCellar} aria-label={t('New cellar')}>
+          <section aria-labelledby="my-wines" className="flex flex-col gap-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <h1 id="my-wines" className="sb-title text-2xl">
+                  {t('My wines')}
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                  {t('{n} bottles', { n: mine.bottles })} · {euros(mine.total)}
+                </p>
+              </div>
+              <Button variant="outline" className="size-11 rounded-full p-0" onClick={addCellar} aria-label={t('New cellar')}>
                 <Plus aria-hidden="true" />
-                <span className="hidden sm:inline">{t('New cellar')}</span>
               </Button>
             </div>
+
             <label className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={t('Search: wine, producer, region, grape, year')}
-                className="h-11 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-foreground"
+                placeholder={t(selected || !several ? 'Search this cellar' : 'Search all my wines')}
+                className="h-12 w-full rounded-full border bg-background pl-11 pr-4 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-foreground"
               />
             </label>
-            {typesHere.length > 1 && (
-              <div className="-mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label={t('Type')}>
-                <FilterChip active={type === ''} onClick={() => setType('')}>
-                  {t('All types')}
-                </FilterChip>
-                {typesHere.map((w) => (
-                  <FilterChip key={w} active={type === w} onClick={() => setType(type === w ? '' : w)}>
-                    {t(w)}
-                  </FilterChip>
-                ))}
-              </div>
-            )}
-            {selected && (
-              <div className="flex flex-wrap items-center gap-1 text-sm">
-                {selectedEditable ? (
-                  <>
+
+            {showGrid ? (
+              <CellarGrid cellars={data.cellars} bottles={data.bottles} canEdit={store.canEdit} onOpen={openCellar} />
+            ) : (
+              <>
+                {selected && several && (
+                  <div className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCellarId(MINE)}
+                      className="flex items-center gap-1 self-start text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                      {t('All cellars')}
+                    </button>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h2 className="sb-title text-lg">{t(selected.name)}</h2>
+                      {!selectedEditable && <span className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</span>}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  {typesHere.length > 1 && (
+                    <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t('Type')}>
+                      <FilterChip active={type === ''} onClick={() => setType('')}>
+                        {t('All types')}
+                      </FilterChip>
+                      {typesHere.map((w) => (
+                        <FilterChip key={w} active={type === w} onClick={() => setType(type === w ? '' : w)}>
+                          {t(w)}
+                        </FilterChip>
+                      ))}
+                    </div>
+                  )}
+                  <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t('Drinking window')}>
+                    <FilterChip active={status === null} onClick={() => setStatus(null)}>
+                      {t('All')} <span className="tabular-nums text-muted-foreground">{scoped.reduce((n, b) => n + b.quantity, 0)}</span>
+                    </FilterChip>
+                    {statusCounts.map(({ status: st, n }) => (
+                      <FilterChip key={st} active={status === st} onClick={() => setStatus(status === st ? null : st)}>
+                        {t(st)} <span className="tabular-nums text-muted-foreground">{n}</span>
+                      </FilterChip>
+                    ))}
+                  </div>
+                </div>
+
+                <WineList bottles={visible} onSelect={select} cellarOf={several && !selected ? cellarName : undefined} />
+
+                {selected && selectedEditable && (
+                  <div className="flex flex-wrap items-center gap-1 text-sm">
                     {store.shareCellar && (
                       <Button variant="ghost" className="h-8" onClick={() => setPanel({ kind: 'share', cellarId: selected.id })}>
                         {t('Share')}
@@ -526,12 +527,13 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                         {t('Delete cellar')}
                       </Button>
                     )}
-                  </>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>
+                  </div>
                 )}
-              </div>
+
+                <CellarDetails bottles={inCellar} onSelect={select} />
+              </>
             )}
+
             {!data.cellars.some((c) => c.name === SHOWCASE_CELLAR) && (
               <button
                 type="button"
@@ -541,54 +543,49 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                 {t('Add showcase wines')}
               </button>
             )}
-          </div>
+          </section>
         )}
-
-        {cellarView && <CellarSummary bottles={inCellar} activeStatus={status} onStatusChange={setStatus} />}
-
-        {cellarView && !searching && status === null && <ReadyToDrink bottles={inCellar} onSelect={select} />}
-
-        <section aria-labelledby="bottles" className={cn('flex flex-col gap-5 border-t pt-8', !cellarView && 'hidden')}>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 id="bottles" className="sb-title text-xl">
-              {status ? t(status) : searching ? t('Results') : t(layout === 'list' ? 'All wines' : 'Drinking timeline')}
-            </h2>
-            <div className="flex items-center gap-4">
-              <span className="text-xs uppercase tracking-widest text-muted-foreground">
-                {visible.length} {t(visible.length === 1 ? 'wine' : 'wines')}
-              </span>
-              <div className="flex gap-1" role="group" aria-label="Layout">
-                {LAYOUTS.map((l) => (
-                  <Chip key={l.id} active={layout === l.id} className="h-8" onClick={() => setLayout(l.id)}>
-                    {l.label}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {layout === 'list' ? (
-            <WineList bottles={visible} onSelect={select} cellarOf={!selected && editableCellars.length > 1 ? cellarName : undefined} />
-          ) : (
-            <TimelineView bottles={visible} onSelect={select} />
-          )}
-
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
-            <span className="flex items-center gap-2">
-              <span className="h-2 w-5 bg-cork/45" aria-hidden="true" />
-              {t('Drinking window')}
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-2 w-5 bg-status-peak" aria-hidden="true" />
-              {t('Peak')}
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-3 w-0.5 bg-foreground" aria-hidden="true" />
-              {t('Today')}
-            </span>
-          </div>
-        </section>
       </main>
+
+      <nav
+        aria-label={t('Menu')}
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      >
+        <div className="mx-auto grid h-16 max-w-xl grid-cols-5 items-center">
+          {[VIEWS[0], VIEWS[1], null, VIEWS[2], VIEWS[3]].map((v) =>
+            v === null ? (
+              <div key="add" className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setPanel({ kind: 'add' })}
+                  className="-mt-7 flex size-16 items-center justify-center rounded-full border-4 border-background bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
+                >
+                  <Camera className="size-6" aria-hidden="true" />
+                  <span className="sr-only">{t('Add a wine')}</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => {
+                  if (v.id === 'cellar' && view === 'cellar') setCellarId(MINE)
+                  setView(v.id)
+                  window.scrollTo({ top: 0 })
+                }}
+                aria-current={view === v.id ? 'page' : undefined}
+                className={cn(
+                  'flex flex-col items-center gap-1 text-[11px] transition-colors',
+                  view === v.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                <v.icon className={cn('size-5', view === v.id && 'fill-current/10')} aria-hidden="true" />
+                {v.label}
+              </button>
+            ),
+          )}
+        </div>
+      </nav>
 
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 px-5 py-10 text-center">
@@ -641,6 +638,14 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           />
         )}
         {sharing && <ShareForm cellar={sharing} account={account} store={store} />}
+        {panel?.kind === 'newCellar' && (
+          <NewCellarForm
+            onCreate={(name) => {
+              store.addCellar(name)
+              setPanel(null)
+            }}
+          />
+        )}
         {panel?.kind === 'add' && (
           <AddChooser
             onCellar={() => setPanel({ kind: 'form', bottle: null })}

@@ -126,3 +126,27 @@ export function thumbnail(dataUrl: string, size = 240): Promise<string> {
     img.src = dataUrl
   })
 }
+
+export interface MarketPrice {
+  value: number
+  source: string
+  url: string
+  checkedAt: string
+}
+
+// Looks up what a wine costs today, on Garrafeira Nacional first and Vivino second,
+// with Google Search. One AI request. Returns null when no price is found.
+export async function lookUpPrice(wine: string, vintage?: number | null): Promise<MarketPrice | null> {
+  const name = [wine, vintage].filter(Boolean).join(' ')
+  const text = await ask(
+    { tools: [{ googleSearch: {} }] },
+    `Find the price of the Portuguese wine "${name}" for a 75 cl bottle. Search garrafeiranacional.com first, then vivino.com. If that exact vintage is not listed, use the closest vintage. Use the regular price, not a promotion. Keep any notes short, and end your answer with exactly one final line in this form:
+PRICE: 12.99 | SOURCE: Garrafeira Nacional | URL: https://...
+Only if neither site lists this wine at all, end with: NO PRICE`,
+  )
+  const m = text.match(/PRICE:\s*([\d.,]+)\s*\|\s*SOURCE:\s*([^|\n]+?)\s*\|\s*URL:\s*(\S+)/i)
+  if (!m) return null
+  const value = Number(m[1].replace(',', '.'))
+  if (!Number.isFinite(value) || value <= 0) return null
+  return { value, source: m[2].trim(), url: m[3].trim(), checkedAt: new Date().toISOString() }
+}

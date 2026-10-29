@@ -108,8 +108,8 @@ export async function askSommelier(
   const prompt = [
     where,
     `When: ${moment()}.`,
-    `Food: ${q.food || 'not decided'}.`,
-    `Occasion: ${q.occasion || 'nothing special'}.`,
+    `What I told you: ${q.food || 'nothing more'}.`,
+    q.occasion ? `Occasion: ${q.occasion}.` : '',
     q.place !== 'home' && q.budget ? `Budget: up to €${q.budget} a bottle.` : '',
     q.place !== 'restaurant' ? `My cellar (id | wine | type | region | grapes | drinking status | bottles | price):\n${cellarLines(bottles) || 'Empty.'}` : '',
     q.place === 'restaurant' && list ? `The wine list:\n${list}` : '',

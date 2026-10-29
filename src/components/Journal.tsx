@@ -1,14 +1,14 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Camera, Loader2, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { aiEnabled, resizeToDataUrl, thumbnail } from '../lib/ai'
+import { aiEnabled, lookUpPrice, resizeToDataUrl, thumbnail } from '../lib/ai'
 import { locale, t } from '../lib/i18n'
 import { scanLabel } from '../lib/scan'
 import type { FriendJournal, Photos } from '../lib/store'
 import { newId } from '../lib/store'
 import { ratedWines, starsOf } from '../lib/taste'
 import { REGIONS, TASTE_TAGS, WINE_TYPES } from '../types'
-import type { Bottle, BuyingRules, Journal as JournalData, Profile, Tasting } from '../types'
+import type { Bottle, Journal as JournalData, Profile, Tasting } from '../types'
 import { PalateSummary } from './Palate'
 import { Button, Field, SectionTitle, SelectField, Sheet, SheetHeader, cn } from './ui'
 import { FilterChip } from './views'
@@ -257,19 +257,17 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
   }
 
   return (
-    <section aria-labelledby="palate" className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h2 id="palate" className="sb-title text-xl">
+    <section aria-labelledby="palate" className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <div className="flex flex-col gap-0.5">
+        <h1 id="palate" className="sb-title text-2xl">
           {t('My palate')}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t('Every wine you rate, at home or out, and what you tell the sommelier. It learns your taste here, and you see it evolve.')}
-        </p>
+        </h1>
+        <p className="text-sm text-muted-foreground">{t('{n} wines rated', { n: rated.length })}</p>
       </div>
 
       <PalateSummary rated={rated} profile={profile} onSave={onSaveProfile} />
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1" role="group">
+      <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group">
         <FilterChip active={tab === 'rated'} onClick={() => setTab('rated')}>
           {t('Wines I rated')} <span className="tabular-nums text-muted-foreground">{rated.length}</span>
         </FilterChip>
@@ -395,81 +393,96 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
 interface BuyProps {
   journal: JournalData
   photos: Photos
-  profile: Profile
   onSave: (journal: JournalData) => void
   onSavePhoto: (entryId: string, dataUrl: string | null) => void
-  onSaveProfile: (profile: Profile) => void
   // Bought it: the wine moves into a cellar.
   onBought: (entry: Tasting) => void
 }
 
-const NO_RULES: BuyingRules = { monthlyBudget: null, rules: '' }
+const WEEK = 7 * 24 * 60 * 60 * 1000
 
-// To buy: every wine saved for later, and the person's rules for a good deal.
-// This list is what a future buying agent will work from.
-export function BuyPage({ journal, photos, profile, onSave, onSavePhoto, onSaveProfile, onBought }: BuyProps) {
-  const [editing, setEditing] = useState<Tasting | 'new' | null>(null)
-  const rules = profile.buying ?? NO_RULES
-  const [budget, setBudget] = useState(rules.monthlyBudget === null ? '' : `${rules.monthlyBudget}`)
-  const [text, setText] = useState(rules.rules)
+// To buy: the wines saved for later, each with what it costs today on
+// Garrafeira Nacional or Vivino. This list is what a future buying agent works from.
+export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyProps) {
+  const [editing, setEditing] = useState<Tasting | null>(null)
+  const [checking, setChecking] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const list = journal.entries.filter((e) => e.wantToBuy)
+  const stale = list.filter((e) => !e.marketPrice || Date.now() - Date.parse(e.marketPrice.checkedAt) > WEEK)
 
-  const saveRules = () => {
-    const next = { monthlyBudget: numberOrNull(budget), rules: text.trim() }
-    if (next.monthlyBudget !== rules.monthlyBudget || next.rules !== rules.rules) onSaveProfile({ ...profile, buying: next })
-  }
   const save = (entry: Tasting, photo: string | null | undefined) => {
-    const exists = journal.entries.some((e) => e.id === entry.id)
-    onSave({ ...journal, entries: exists ? journal.entries.map((e) => (e.id === entry.id ? entry : e)) : [entry, ...journal.entries] })
+    onSave({ ...journal, entries: journal.entries.map((e) => (e.id === entry.id ? entry : e)) })
     if (photo !== undefined) onSavePhoto(entry.id, photo)
     setEditing(null)
   }
 
-  return (
-    <section aria-labelledby="buy" className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <h2 id="buy" className="sb-title text-xl">
-          {t('To buy')}
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {t('Wines you want for your cellar. Later, a buying agent will watch the weekly promotions for these and order the good deals within your budget.')}
-        </p>
-        <Button className="h-11 px-6" onClick={() => setEditing('new')}>
-          <Camera aria-hidden="true" />
-          {t('Snap a wine to buy')}
-        </Button>
-      </div>
+  // One AI request per wine, one after the other, saving as it goes.
+  const checkPrices = async () => {
+    setError(null)
+    let entries = journal.entries
+    for (const e of stale) {
+      setChecking(e.wine)
+      try {
+        const price = await lookUpPrice(e.wine, e.vintage)
+        entries = entries.map((x) => (x.id === e.id ? { ...x, marketPrice: price ?? { value: 0, source: '', url: '', checkedAt: new Date().toISOString() } } : x))
+        onSave({ ...journal, entries })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+        break
+      }
+    }
+    setChecking(null)
+  }
 
-      <section className="flex flex-col gap-4 border-y py-6">
-        <SectionTitle>{t('What a good deal is for me')}</SectionTitle>
-        <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
-          <Field label={t('Monthly budget (€)')} inputMode="decimal" placeholder="50" value={budget} onChange={setBudget} onBlur={saveRules} />
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{t('My rules')}</span>
-            <textarea
-              rows={3}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onBlur={saveRules}
-              placeholder={t('At least 25% off the Garrafeira Nacional price. Mostly Douro and Dão reds to age. If nothing is worth it this month, keep the budget for something special.')}
-              className="border border-input bg-transparent p-3 text-sm outline-none placeholder:text-muted-foreground/60 focus-visible:border-primary"
-            />
-          </label>
+  return (
+    <section aria-labelledby="buy" className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h1 id="buy" className="sb-title text-2xl">
+            {t('To buy')}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t('{n} wines · prices from Garrafeira Nacional or Vivino', { n: list.length })}</p>
         </div>
-        <p className="text-xs text-muted-foreground">{t('Private. Saved when you leave the box.')}</p>
-      </section>
+        {aiEnabled && stale.length > 0 && (
+          <Button variant="outline" className="rounded-full" onClick={() => void checkPrices()} disabled={checking !== null}>
+            {checking ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+            {t('Check prices')}
+          </Button>
+        )}
+      </div>
+      {checking && <p className="text-xs text-muted-foreground">{t('Looking up {wine}…', { wine: checking })}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
 
       <ul className="flex flex-col">
-        {list.length === 0 && <li className="py-12 text-center text-sm text-muted-foreground">{t('Nothing saved to buy yet.')}</li>}
+        {list.length === 0 && (
+          <li className="py-12 text-center text-sm text-muted-foreground">{t('Nothing saved to buy yet. Snap a wine with the camera button and save it to buy.')}</li>
+        )}
         {list.map((e) => (
           <li key={e.id}>
-            <EntryCard
-              entry={e}
-              photo={photos[e.id]}
+            <WineCard
+              title={wineTitle(e.wine, e.vintage)}
+              subtitle={wineSubtitle(e)}
+              thumb={photos[e.id]}
+              type={e.type}
               onClick={() => setEditing(e)}
+              meta={
+                e.marketPrice && e.marketPrice.value > 0 ? (
+                  <a href={e.marketPrice.url} target="_blank" rel="noreferrer" onClick={(ev) => ev.stopPropagation()} className="underline underline-offset-2">
+                    {e.marketPrice.source}
+                  </a>
+                ) : e.marketPrice ? (
+                  <span>{t('No market price found')}</span>
+                ) : (
+                  <span>{t('Price not checked yet')}</span>
+                )
+              }
               aside={
                 <>
-                  {e.price ? <span>€{e.price}</span> : null}
+                  {e.marketPrice && e.marketPrice.value > 0 && <span className="text-base">€{e.marketPrice.value.toFixed(2)}</span>}
                   <span
                     role="button"
                     tabIndex={0}
@@ -495,15 +508,7 @@ export function BuyPage({ journal, photos, profile, onSave, onSavePhoto, onSaveP
       </ul>
 
       <Sheet open={editing !== null} onClose={() => setEditing(null)}>
-        {editing !== null && (
-          <JournalForm
-            key={editing === 'new' ? 'new' : editing.id}
-            entry={editing === 'new' ? null : editing}
-            photo={editing === 'new' ? undefined : photos[editing.id]}
-            toBuy
-            onSave={save}
-          />
-        )}
+        {editing !== null && <JournalForm key={editing.id} entry={editing} photo={photos[editing.id]} toBuy onSave={save} />}
       </Sheet>
     </section>
   )

@@ -1,8 +1,9 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import { ArrowUpRight, Camera, Loader2, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import { ArrowUpRight, Camera, Loader2, Mic, MicOff, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { aiEnabled, resizeToDataUrl } from '../lib/ai'
 import { askSommelier } from '../lib/sommelier'
+import { speechAvailable, useSpeech } from '../lib/speech'
 import type { Advice, Place } from '../lib/sommelier'
 import type { Bottle, Profile, SommelierFeedback, Tasting } from '../types'
 import { Button, Field, SectionTitle, cn } from './ui'
@@ -39,9 +40,9 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
   const [place, setPlace] = useState<Place>(sharedLink ? 'restaurant' : 'home')
   const [link, setLink] = useState(sharedLink ?? '')
   const [listText, setListText] = useState('')
-  const [food, setFood] = useState('')
-  const [occasion, setOccasion] = useState('')
-  const [budget, setBudget] = useState('')
+  // Everything about the moment in one line, typed or spoken: food, occasion, budget.
+  const [context, setContext] = useState('')
+  const speech = useSpeech((said) => setContext((c) => (c ? `${c} ${said}` : said)))
   const [photos, setPhotos] = useState<string[]>([])
   const [asking, setAsking] = useState(false)
   const [advice, setAdvice] = useState<Advice | null>(null)
@@ -69,7 +70,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
     setHelped(null)
     setFeedbackNote('')
     try {
-      setAdvice(await askSommelier({ place, food, occasion, budget, photos, link, listText }, bottles, rated, journal, profile))
+      setAdvice(await askSommelier({ place, food: context, occasion: '', budget: '', photos, link, listText }, bottles, rated, journal, profile))
     } catch (err) {
       setError(t('The sommelier could not answer. {why}', { why: err instanceof Error ? err.message : '' }))
     } finally {
@@ -83,11 +84,11 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
       : place === 'home' && !bottles.some((b) => b.quantity > 0)
 
   return (
-    <section aria-labelledby="sommelier" className="mx-auto flex w-full max-w-2xl flex-col gap-8">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h2 id="sommelier" className="sb-title text-xl">
+    <section aria-labelledby="sommelier" className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+      <div className="flex flex-col gap-0.5">
+        <h1 id="sommelier" className="sb-title text-2xl">
           {t('AI Sommelier')}
-        </h2>
+        </h1>
         <p className="text-sm text-muted-foreground">{t('What to open, what to order, what to buy. For this meal and this moment.')}</p>
       </div>
 
@@ -98,7 +99,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
       )}
 
       <form onSubmit={ask} className="flex flex-col gap-6">
-        <div className="grid gap-px border bg-border sm:grid-cols-3" role="group" aria-label={t('Where are you?')}>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('Where are you?')}>
           {PLACES.map((p) => (
             <button
               key={p.id}
@@ -109,50 +110,57 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
                 setAdvice(null)
               }}
               className={cn(
-                'flex flex-col gap-1 p-4 text-left transition-colors',
-                place === p.id ? 'bg-foreground text-background' : 'bg-background hover:bg-accent',
+                'flex h-11 items-center justify-center whitespace-nowrap rounded-full border px-1 text-[13px] transition-colors',
+                place === p.id ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40',
               )}
             >
-              <span className="text-lg font-medium">{p.label}</span>
-              <span className={cn('text-xs', place === p.id ? 'text-background/70' : 'text-muted-foreground')}>{p.hint}</span>
+              {p.label}
             </button>
           ))}
         </div>
 
+        <div className="relative">
+          <textarea
+            rows={2}
+            value={context}
+            onChange={(e) => setContext(e.target.value)}
+            placeholder={t(
+              place === 'home'
+                ? 'What are you eating, and for what occasion? Say it or type it.'
+                : place === 'restaurant'
+                  ? 'What are you eating, the occasion, and your budget per bottle.'
+                  : 'What it is for, the food, and your budget per bottle.',
+            )}
+            className="w-full rounded-md border border-input bg-transparent p-3 pr-14 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-foreground"
+          />
+          {speechAvailable && (
+            <button
+              type="button"
+              onClick={speech.toggle}
+              className={cn(
+                'absolute right-2 top-2 flex size-10 items-center justify-center rounded-full border transition-colors',
+                speech.listening ? 'animate-pulse border-destructive bg-destructive/10 text-destructive' : 'hover:border-foreground/40',
+              )}
+            >
+              {speech.listening ? <MicOff className="size-4" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
+              <span className="sr-only">{t(speech.listening ? 'Stop listening' : 'Speak')}</span>
+            </button>
+          )}
+        </div>
+
         {place === 'restaurant' && (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 rounded-md border p-4">
             <SectionTitle>{t('The wine list')}</SectionTitle>
-            <Field
-              label={t('Link to the menu')}
-              type="url"
-              placeholder={t('Paste the address the QR code opened')}
-              value={link}
-              onChange={setLink}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t('Scan the QR code with the camera, open the menu, copy its address and paste it here. On Android you can also use Share and pick Cave Sobri. Reading a link uses two AI requests instead of one.')}
-            </p>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{t('Or paste the list')}</span>
-              <textarea
-                rows={3}
-                value={listText}
-                onChange={(e) => setListText(e.target.value)}
-                placeholder={t('Select the wine section of the menu page, copy, and paste it here')}
-                className="border border-input bg-transparent p-3 text-sm outline-none placeholder:text-muted-foreground/60 focus-visible:border-primary"
-              />
-            </label>
-            <span className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{t('Or photograph it')}</span>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="flex flex-wrap gap-3">
               {photos.map((src, i) => (
-                <div key={src.slice(-24)} className="relative aspect-[3/4] overflow-hidden border bg-muted">
+                <div key={src.slice(-24)} className="relative size-[72px] overflow-hidden rounded-md bg-muted">
                   <img src={src} alt={t('Wine list page {n}', { n: i + 1 })} className="size-full object-cover" />
                   <button
                     type="button"
                     onClick={() => setPhotos((p) => p.filter((_, idx) => idx !== i))}
-                    className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-background/90"
+                    className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-background/90"
                   >
-                    <X className="size-3.5" aria-hidden="true" />
+                    <X className="size-3" aria-hidden="true" />
                     <span className="sr-only">{t('Remove photo')}</span>
                   </button>
                 </div>
@@ -160,24 +168,34 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
               {photos.length < MAX_PAGES && (
                 <label
                   htmlFor={photoId}
-                  className="flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-2 border border-dashed text-muted-foreground transition-colors hover:border-primary hover:text-foreground"
+                  className="flex size-[72px] cursor-pointer flex-col items-center justify-center gap-1 rounded-md border border-dashed text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
                 >
                   <Camera className="size-5" aria-hidden="true" />
-                  <span className="text-[10px] uppercase tracking-[0.2em]">{t('Add page')}</span>
+                  <span className="text-[10px]">{t('Photo')}</span>
                   <input id={photoId} type="file" accept="image/*" capture="environment" onChange={addPhotos} className="sr-only" />
                 </label>
               )}
             </div>
+            <Field
+              label={t('Or the link the QR code opened')}
+              type="url"
+              placeholder="https://"
+              value={link}
+              onChange={setLink}
+            />
+            <details className="text-sm">
+              <summary className="cursor-pointer text-xs text-muted-foreground underline underline-offset-4">{t('Or paste the list')}</summary>
+              <textarea
+                rows={3}
+                value={listText}
+                onChange={(e) => setListText(e.target.value)}
+                placeholder={t('Select the wine section of the menu page, copy, and paste it here')}
+                className="mt-2 w-full rounded-md border border-input bg-transparent p-3 text-sm outline-none placeholder:text-muted-foreground/60 focus-visible:border-foreground"
+              />
+            </details>
           </div>
         )}
 
-        <Field label={t('What are you eating?')} placeholder={t('Roast lamb with rosemary')} value={food} onChange={setFood} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('Occasion')} placeholder={t('Sunday lunch with family')} value={occasion} onChange={setOccasion} />
-          {place !== 'home' && (
-            <Field label={t('Budget per bottle (€)')} inputMode="decimal" value={budget} onChange={setBudget} />
-          )}
-        </div>
         <p className="text-xs text-muted-foreground">
           {t('The date, the time of day and the season are taken into account. So is your palate.')}
           {place === 'home' && !bottles.some((b) => b.quantity > 0) && t(' Your cellar is empty, so there is nothing to pick from yet.')}
@@ -256,7 +274,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
                       onClick={() => {
                         onFeedback({
                           date: new Date().toISOString(),
-                          question: [PLACES.find((p) => p.id === place)?.label, food, occasion].filter(Boolean).join(' · '),
+                          question: [PLACES.find((p) => p.id === place)?.label, context].filter(Boolean).join(' · '),
                           topPick: advice.picks[0]?.wine ?? '',
                           helpful: yes,
                           note: feedbackNote.trim(),

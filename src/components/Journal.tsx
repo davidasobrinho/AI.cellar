@@ -286,7 +286,7 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
 
       <PalateSummary rated={rated} profile={profile} onSave={onSaveProfile} />
 
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group">
+      <div className="flex flex-wrap gap-1.5 border-b pb-4" role="group">
         <FilterChip active={tab === 'rated'} onClick={() => setTab('rated')}>
           {t('Wines I rated')} <span className="tabular-nums text-muted-foreground">{rated.length}</span>
         </FilterChip>

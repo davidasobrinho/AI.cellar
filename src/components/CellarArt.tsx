@@ -5,7 +5,7 @@ import { cn } from './ui'
 // tones. The cellar id picks the motif and its variation, so a cellar always
 // keeps the same cover and no two look alike.
 
-const MOTIFS = ['terraces', 'contours', 'rings', 'cork', 'rows'] as const
+const MOTIFS = ['terraces', 'contours', 'rings', 'barrel', 'rows'] as const
 type Motif = (typeof MOTIFS)[number]
 
 const PAPER = '#f3ece3'
@@ -43,7 +43,7 @@ function ring(cx: number, cy: number, r: number, wobble: number[], phase: number
 }
 
 type Line = { d: string; stroke: string; width: number; opacity?: number }
-type Art = { bg: string; lines: Line[]; dots?: { x: number; y: number; rx: number; ry: number; rot: number; fill: string; opacity: number }[] }
+type Art = { bg: string; lines: Line[] }
 
 function draw(motif: Motif, rnd: () => number): Art {
   const lines: Line[] = []
@@ -87,22 +87,30 @@ function draw(motif: Motif, rnd: () => number): Art {
       }
       return { bg: PAPER, lines }
     }
-    // Cork itself: a warm surface with its small dark pores.
-    case 'cork': {
-      const dots: NonNullable<Art['dots']> = []
-      for (let i = 0; i < 260; i++) {
-        const big = rnd() < 0.18
-        dots.push({
-          x: rnd() * 100,
-          y: rnd() * 100,
-          rx: big ? 1.2 + rnd() * 2.2 : 0.3 + rnd() * 0.8,
-          ry: big ? 0.5 + rnd() * 0.8 : 0.2 + rnd() * 0.4,
-          rot: -20 + rnd() * 40,
-          fill: rnd() < 0.8 ? '#6b3f1f' : '#e9cfa6',
-          opacity: 0.35 + rnd() * 0.5,
-        })
+    // A barrel seen from the side: staves bulging at the middle, with its hoops.
+    case 'barrel': {
+      const bulge = 9 + rnd() * 6
+      const tilt = -3 + rnd() * 6
+      for (let s = -14; s <= 14; s++) {
+        const x = 50 + s * 3.4
+        const pts: string[] = []
+        for (let k = 0; k <= 24; k++) {
+          const u = k / 24
+          const y = -2 + u * 104
+          pts.push(`${f(x + (s / 14) * bulge * Math.sin(u * Math.PI) + tilt * (u - 0.5))},${f(y)}`)
+        }
+        lines.push({ d: `M${pts.join('L')}`, stroke: s % 5 === 0 ? WINE : COPPER, width: s % 5 === 0 ? 0.5 : 0.32 })
       }
-      return { bg: '#c99d6b', lines, dots }
+      for (const [y, w] of [
+        [14 + rnd() * 6, 0.9],
+        [30 + rnd() * 4, 0.5],
+        [66 + rnd() * 4, 0.5],
+        [80 + rnd() * 6, 0.9],
+      ]) {
+        const sag = (Math.sin(((y as number) / 100) * Math.PI) * bulge) / 3
+        lines.push({ d: `M-2,${f(y as number)}Q50,${f((y as number) + (y < 50 ? -sag : sag))} 102,${f(y as number)}`, stroke: WINE, width: w as number })
+      }
+      return { bg: PAPER, lines }
     }
     // Vineyard rows running up a hill, wider apart near the eye.
     case 'rows': {
@@ -138,9 +146,6 @@ export function CellarArt({ seed, index, className }: { seed: string; index?: nu
   return (
     <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" className={cn('block dark:brightness-[0.85]', className)} aria-hidden="true">
       <rect width="100" height="100" fill={art.bg} />
-      {art.dots?.map((d, i) => (
-        <ellipse key={i} cx={d.x} cy={d.y} rx={d.rx} ry={d.ry} fill={d.fill} opacity={d.opacity} transform={`rotate(${d.rot} ${d.x} ${d.y})`} />
-      ))}
       {art.lines.map((l, i) => (
         <path key={i} d={l.d} fill="none" stroke={l.stroke} strokeWidth={l.width} strokeOpacity={l.opacity ?? 1} strokeLinecap="round" />
       ))}

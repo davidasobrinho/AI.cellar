@@ -441,6 +441,18 @@ const PT: Record<string, string> = {
   "Thanks. It is saved in My palate and shapes the next answers.": "Obrigado. Fica guardado em O meu palato e molda as próximas respostas.",
   "Nothing personal yet, so this is general advice. Rate some wines in My palate to change that.": "Ainda nada pessoal, por isso é um conselho geral. Avalia alguns vinhos em O meu palato para mudar isso.",
 
+  // AI Sommelier as a conversation (2026-10-30)
+  'What are we drinking?': 'O que vamos beber?',
+  'I know your cellar and your palate, and I keep the day, the hour and the season in mind.':
+    'Conheço a tua garrafeira e o teu palato, e tenho em conta o dia, a hora e a estação.',
+  'What are you eating, and for what occasion?': 'O que vais comer, e qual a ocasião?',
+  'Photo or link of the wine list, and what you are eating': 'Foto ou link da carta de vinhos, e o que vais comer',
+  'What it is for, and your budget per bottle': 'Para quê, e o orçamento por garrafa',
+  'Looking through your cellar…': 'A ver a tua garrafeira…',
+  'Reading the wine list…': 'A ler a carta de vinhos…',
+  'Thinking about what to buy…': 'A pensar no que comprar…',
+  'What missed? (optional)': 'O que falhou? (opcional)',
+  Send: 'Enviar',
   // Hold status (2026-10-30)
   Hold: 'Não tocar',
   'Not to be opened': 'Para não abrir',

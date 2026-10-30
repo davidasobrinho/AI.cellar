@@ -609,6 +609,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         </div>
       </nav>
 
+      {view !== 'sommelier' && (
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 px-5 py-10 text-center">
           <span className="font-normal">SOBRI</span>
@@ -631,6 +632,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           {account && <Account email={account} />}
         </div>
       </footer>
+      )}
 
       <Sheet open={panel !== null} onClose={() => setPanel(null)}>
         {detail && (

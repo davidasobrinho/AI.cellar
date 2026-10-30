@@ -102,7 +102,7 @@ export async function askSommelier(
   const where = {
     home: 'I am at home and want to open a bottle from my cellar.',
     restaurant: 'I am at a restaurant. The wine list is in the photos and/or the text below.',
-    shop: 'I want to buy a bottle.',
+    shop: 'I want to buy a bottle. Any photos show the shelf or the wines I am looking at.',
   }[q.place]
 
   const prompt = [
@@ -118,5 +118,5 @@ export async function askSommelier(
     .filter(Boolean)
     .join('\n\n')
 
-  return generateJson<Advice>(SYSTEM, schema, prompt, q.place === 'restaurant' ? q.photos : [])
+  return generateJson<Advice>(SYSTEM, schema, prompt, q.place === 'home' ? [] : q.photos)
 }

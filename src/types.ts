@@ -190,6 +190,8 @@ export interface Bottle {
   structure?: Structure | null
   // A small photo of the label, as a JPEG data URL, kept with the bottle itself.
   thumb?: string | null
+  // Kept on purpose (a gift, an occasion, an investment): never suggested for drinking.
+  hold?: boolean
 }
 
 export interface Cellar {

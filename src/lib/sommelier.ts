@@ -72,7 +72,7 @@ function moment(now = new Date()): string {
 
 function cellarLines(bottles: Bottle[]): string {
   return bottles
-    .filter((b) => b.quantity > 0)
+    .filter((b) => b.quantity > 0 && !b.hold)
     .map((b) => {
       const w = drinkingWindow(b)
       return [

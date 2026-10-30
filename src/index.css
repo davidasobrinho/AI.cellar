@@ -20,6 +20,7 @@
   --color-status-peak: var(--status-peak);
   --color-status-ready: var(--status-ready);
   --color-status-wait: var(--status-wait);
+  --color-status-hold: var(--status-hold);
   --color-sticker-green: var(--sticker-green);
   --color-sticker-blue: var(--sticker-blue);
   --color-sticker-red: var(--sticker-red);
@@ -42,6 +43,7 @@
   --status-peak: #431407;
   --status-ready: #5f6f3c;
   --status-wait: #8a8a8a;
+  --status-hold: #3d5a73;
   /* The three price stickers that also go on the physical bottles. */
   --sticker-green: #2e8b57;
   --sticker-blue: #2f6fcf;
@@ -67,6 +69,7 @@
   --status-peak: #d6b38e;
   --status-ready: #a9bc74;
   --status-wait: #9a968f;
+  --status-hold: #8fb0cc;
   --grain-opacity: 0.05;
 }
 

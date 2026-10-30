@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pencil, Plus, Trash2, Wine as WineIcon } from 'lucide-react'
+import { Lock, Pencil, Plus, Trash2, Wine as WineIcon } from 'lucide-react'
 import { BAND_LABELS, euros, priceBand } from '../lib/price'
 import { STATUS_DESCRIPTION, drinkingWindow } from '../lib/windows'
 import type { Bottle, LabelDetails } from '../types'
@@ -65,7 +65,7 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
         {w.dates && (
           <>
             <div className="flex flex-col gap-2">
-              <WindowBar dates={w.dates} start={start} end={end} className="h-3" />
+              <WindowBar dates={w.dates} start={start} end={end} hold={w.status === 'Hold'} className="h-3" />
               <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
                 <span>{start}</span>
                 <span className="font-normal text-foreground">{t('Today · {year}', { year: YEAR })}</span>
@@ -86,6 +86,17 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
               ))}
             </dl>
           </>
+        )}
+        {!readOnly && (
+          <Button
+            variant="outline"
+            className="self-start"
+            aria-pressed={Boolean(bottle.hold)}
+            onClick={() => onChange({ ...bottle, hold: !bottle.hold })}
+          >
+            <Lock aria-hidden="true" />
+            {t(bottle.hold ? 'Free it to drink' : 'Do not open')}
+          </Button>
         )}
         <p className="text-xs text-muted-foreground">
           {w.source === 'This wine'

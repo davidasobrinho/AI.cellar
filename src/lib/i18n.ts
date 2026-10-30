@@ -441,6 +441,13 @@ const PT: Record<string, string> = {
   "Thanks. It is saved in My palate and shapes the next answers.": "Obrigado. Fica guardado em O meu palato e molda as próximas respostas.",
   "Nothing personal yet, so this is general advice. Rate some wines in My palate to change that.": "Ainda nada pessoal, por isso é um conselho geral. Avalia alguns vinhos em O meu palato para mudar isso.",
 
+  // Hold status (2026-10-30)
+  Hold: 'Não tocar',
+  'Not to be opened': 'Para não abrir',
+  'Do not open': 'Não abrir',
+  'Free it to drink': 'Libertar para beber',
+  'Kept on purpose: a gift, an occasion or an investment. The sommelier will not suggest it.':
+    'Guardado de propósito: uma prenda, uma ocasião ou um investimento. O sommelier não o vai sugerir.',
   // Home, bottom bar, voice, market prices (2026-10-29)
   "My wines": "Os meus vinhos",
   "{n} bottles": "{n} garrafas",

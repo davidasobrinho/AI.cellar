@@ -5,7 +5,7 @@ import { t, years } from './i18n'
 // or typed in) wins. Otherwise it is a rule-of-thumb estimate by style, region
 // and level. Both assume good, stable storage.
 
-export type WindowStatus = 'Drink soon' | 'At peak' | 'Ready' | 'Wait' | 'Past best' | 'Ready any time' | 'Unknown'
+export type WindowStatus = 'Drink soon' | 'At peak' | 'Ready' | 'Wait' | 'Hold' | 'Past best' | 'Ready any time' | 'Unknown'
 
 // Most time-sensitive first. Used to sort lists and order the filters.
 export const STATUS_ORDER: WindowStatus[] = [
@@ -14,6 +14,7 @@ export const STATUS_ORDER: WindowStatus[] = [
   'Ready',
   'Ready any time',
   'Wait',
+  'Hold',
   'Past best',
   'Unknown',
 ]
@@ -23,6 +24,7 @@ export const STATUS_DESCRIPTION: Record<WindowStatus, string> = {
   'At peak': 'Drinking at its best right now. A great moment to open it.',
   Ready: 'Drinkable now, but will still improve with a few more years.',
   Wait: 'Still too young. Leave it in the cellar for now.',
+  Hold: 'Kept on purpose: a gift, an occasion or an investment. The sommelier will not suggest it.',
   'Past best': 'Likely beyond its window. Open one soon to check.',
   'Ready any time': 'Aged before bottling. It does not improve in the bottle.',
   Unknown: 'Add a vintage to get an estimate.',
@@ -76,7 +78,7 @@ function offsetsFor(type: WineType, region: Region, tier: Tier): Offsets | null 
   return FIXED[type] ?? null
 }
 
-type Windowed = Pick<Bottle, 'type' | 'region' | 'tier' | 'vintage' | 'window'>
+type Windowed = Pick<Bottle, 'type' | 'region' | 'tier' | 'vintage' | 'window' | 'hold'>
 
 // The style estimate alone, for showing next to a window set by hand or for prefilling one.
 export function styleWindow(bottle: Windowed): DrinkWindow | null {
@@ -112,6 +114,10 @@ function hintFor(status: WindowStatus, w: DrinkWindow | null, year: number): str
 
 export function drinkingWindow(bottle: Windowed, year = new Date().getFullYear()): DrinkingWindow {
   const own = bottle.window ?? null
+  if (bottle.hold) {
+    const dates = own ?? styleWindow(bottle)
+    return { status: 'Hold', dates, source: own ? 'This wine' : dates ? 'Its style' : null, hint: t('Not to be opened') }
+  }
   if (!own && STABLE.includes(bottle.type)) {
     return { status: 'Ready any time', dates: null, source: 'Its style', hint: hintFor('Ready any time', null, year) }
   }

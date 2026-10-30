@@ -10,7 +10,7 @@ import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
 import { CellarDetails, CellarGrid, FilterChip, TimelineView, WineList } from './components/views'
-import { STATUS_BG } from './components/status'
+import { StatusDot } from './components/status'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
 import { cellarValue, euros } from './lib/price'
@@ -492,7 +492,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
               <>
                 <div className="flex flex-col gap-2">
                   {typesHere.length > 1 && (
-                    <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t('Type')}>
+                    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('Type')}>
                       <FilterChip active={type === ''} onClick={() => setType('')}>
                         {t('All types')}
                       </FilterChip>
@@ -503,20 +503,20 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                       ))}
                     </div>
                   )}
-                  <div className="-mx-5 flex gap-2 overflow-x-auto px-5" role="group" aria-label={t('Drinking window')}>
+                  <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('Drinking window')}>
                     <FilterChip active={status === null} onClick={() => setStatus(null)}>
                       {t('All')} <span className="tabular-nums text-muted-foreground">{scoped.reduce((n, b) => n + b.quantity, 0)}</span>
                     </FilterChip>
                     {statusCounts.map(({ status: st, n }) => (
                       <FilterChip key={st} active={status === st} onClick={() => setStatus(status === st ? null : st)}>
-                        <span className={cn('size-2 rounded-full', STATUS_BG[st])} aria-hidden="true" />
+                        <StatusDot status={st} />
                         {t(st)} <span className="tabular-nums text-muted-foreground">{n}</span>
                       </FilterChip>
                     ))}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="mt-3 flex items-center justify-between gap-3">
                   <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
                     {visible.length} {t(visible.length === 1 ? 'wine' : 'wines')}
                   </span>

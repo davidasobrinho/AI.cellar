@@ -5,9 +5,10 @@ import type { PriceBand } from '../lib/price'
 import { STATUS_ORDER, drinkingWindow } from '../lib/windows'
 import type { WindowStatus } from '../lib/windows'
 import type { Bottle, Cellar } from '../types'
-import { STATUS_BG, StatusBadge, Sticker, WindowBar } from './status'
+import { STATUS_BG, StatusBadge, StatusDot, Sticker, WindowBar } from './status'
+import { CellarArt } from './CellarArt'
 import { cn } from './ui'
-import { Thumb, WineCard, bottleCard, producerNote, wineTitle } from './WineCard'
+import { WineCard, bottleCard, producerNote, wineTitle } from './WineCard'
 
 const YEAR = new Date().getFullYear()
 const wholeEuros = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
@@ -212,7 +213,7 @@ export function TimelineView({ bottles, onSelect }: { bottles: Bottle[]; onSelec
   const pct = (year: number) => `${((year - START) / (END - START)) * 100}%`
 
   return (
-    <div className="overflow-x-auto border-y">
+    <div className="overflow-x-auto border-b">
       <div className="min-w-[720px] px-5 py-4">
         <div className="grid grid-cols-[14rem_1fr] gap-6 pb-3">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">{t('Wine')}</span>
@@ -249,7 +250,7 @@ export function TimelineView({ bottles, onSelect }: { bottles: Bottle[]; onSelec
                     <span className="sb-title truncate text-sm">{wineTitle(b.name, b.vintage)}</span>
                     <StatusBadge status={w.status} />
                   </div>
-                  <WindowBar dates={w.dates!} start={START} end={END} showToday={false} className="h-2.5" />
+                  <WindowBar dates={w.dates!} start={START} end={END} showToday={false} hold={w.status === 'Hold'} className="h-2.5" />
                 </button>
               </li>
             ))}
@@ -274,27 +275,14 @@ export function CellarGrid({
 }) {
   return (
     <ul className="grid grid-cols-2 gap-x-4 gap-y-6">
-      {cellars.map((c) => {
+      {cellars.map((c, i) => {
         const inside = bottles.filter((b) => b.cellarId === c.id)
-        const photos = inside.map((b) => b.thumb).filter((p): p is string => Boolean(p))
         const count = inside.reduce((n, b) => n + b.quantity, 0)
         return (
           <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id)} className="flex w-full flex-col gap-2 text-left">
               <span className="relative block aspect-square w-full overflow-hidden rounded-md bg-muted">
-                {photos.length >= 4 ? (
-                  <span className="grid size-full grid-cols-2 grid-rows-2 gap-0.5">
-                    {photos.slice(0, 4).map((p, i) => (
-                      <img key={i} src={p} alt="" loading="lazy" className="size-full object-cover" />
-                    ))}
-                  </span>
-                ) : photos.length > 0 ? (
-                  <img src={photos[0]} alt="" loading="lazy" className="size-full object-cover" />
-                ) : (
-                  <span className="flex size-full items-center justify-center">
-                    <Thumb type={inside[0]?.type ?? 'Red'} className="size-16 bg-transparent" />
-                  </span>
-                )}
+                <CellarArt seed={c.id} index={i} className="size-full" />
                 {!canEdit(c.id) && (
                   <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-0.5 text-[10px] uppercase tracking-wider">
                     {t('view')}
@@ -344,7 +332,7 @@ export function CellarDetails({ bottles }: { bottles: Bottle[] }) {
           <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
             {counts.map(({ status, n }) => (
               <li key={status} className="flex items-center gap-2">
-                <span className={cn('size-2 rounded-full', STATUS_BG[status])} aria-hidden="true" />
+                <StatusDot status={status} />
                 {t(status)}
                 <span className="tabular-nums text-foreground">{n}</span>
               </li>
@@ -375,12 +363,20 @@ export function CellarDetails({ bottles }: { bottles: Bottle[] }) {
           </p>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-2">
-              <span className="h-2 w-5 bg-cork/45" aria-hidden="true" />
-              {t('Drinking window')}
+              <span className="h-2 w-5 bg-status-ready" aria-hidden="true" />
+              {t('Ready')}
             </span>
             <span className="flex items-center gap-2">
               <span className="h-2 w-5 bg-status-peak" aria-hidden="true" />
-              {t('Peak')}
+              {t('At peak')}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-5 bg-status-soon" aria-hidden="true" />
+              {t('Drink soon')}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="h-2 w-5 bg-status-hold" aria-hidden="true" />
+              {t('Hold')}
             </span>
             <span className="flex items-center gap-2">
               <span className="h-3 w-0.5 bg-foreground" aria-hidden="true" />

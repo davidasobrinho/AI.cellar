@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
 import type { User } from 'firebase/auth'
-import { Camera, ChevronLeft, Plus, Search, ShoppingBag, Sparkles, Star, Wine } from 'lucide-react'
+import { Camera, ChevronLeft, LogOut, Plus, UserPlus, Search, ShoppingBag, Sparkles, Star, UserRound, Wine } from 'lucide-react'
 import { BatchAdd } from './components/BatchAdd'
 import { BottleForm } from './components/BottleForm'
 import { BuyPage, JournalForm, PalatePage } from './components/Journal'
@@ -10,6 +10,7 @@ import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
 import { CellarDetails, CellarGrid, FilterChip, Segmented, TimelineView, WineList } from './components/views'
+import type { Profile } from './types'
 import { StatusDot } from './components/status'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
@@ -126,6 +127,7 @@ type Panel =
   | { kind: 'batch' }
   | { kind: 'share'; cellarId: string }
   | { kind: 'newCellar' }
+  | { kind: 'settings' }
   | null
 
 // The one way to add a wine: it either goes in a cellar or in the journal.
@@ -255,6 +257,93 @@ function NewCellarForm({ onCreate }: { onCreate: (name: string) => void }) {
   )
 }
 
+// Account and app settings, in one sheet instead of a website-style footer.
+function Settings({
+  account,
+  profile,
+  title,
+  showcase,
+  onSaveProfile,
+  onShowcase,
+}: {
+  account?: string
+  profile: Profile
+  title: string
+  showcase: boolean
+  onSaveProfile: (profile: Profile) => void
+  onShowcase: () => void
+}) {
+  const [name, setName] = useState(title)
+  const changed = name.trim().toUpperCase() !== title
+  return (
+    <div className="flex flex-col">
+      <SheetHeader eyebrow={t('Settings')} title={account ?? t('This device')}>
+        {account ? t('Signed in with Google') : t('Saved on this device only')}
+      </SheetHeader>
+
+      <section className="flex flex-col gap-3 border-b p-6">
+        <SectionTitle>{t('Name at the top')}</SectionTitle>
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSaveProfile({ ...profile, title: name.trim().toUpperCase() })
+          }}
+        >
+          <Field label={t('For example CAVE MARIA')} value={name} onChange={setName} className="flex-1" />
+          <Button type="submit" variant="outline" className="h-10" disabled={!changed}>
+            {t('Save')}
+          </Button>
+        </form>
+      </section>
+
+      <section className="flex items-center justify-between gap-4 border-b p-6">
+        <SectionTitle>{t('Language')}</SectionTitle>
+        <Segmented
+          label={t('Language')}
+          value={lang}
+          onChange={(l) => l !== lang && setLang(l)}
+          options={[
+            { id: 'pt', label: 'Português' },
+            { id: 'en', label: 'English' },
+          ]}
+        />
+      </section>
+
+      <section className="flex items-center justify-between gap-4 border-b p-6">
+        <SectionTitle>{t('Light or dark')}</SectionTitle>
+        <ThemeToggle />
+      </section>
+
+      {showcase && (
+        <section className="flex items-center justify-between gap-4 border-b p-6">
+          <div className="flex flex-col gap-1">
+            <SectionTitle>{t('Showcase wines')}</SectionTitle>
+            <span className="text-xs text-muted-foreground">{t('Ten sample wines in their own cellar, to try the app.')}</span>
+          </div>
+          <Button variant="outline" className="h-9" onClick={onShowcase}>
+            {t('Add')}
+          </Button>
+        </section>
+      )}
+
+      {account && auth && (
+        <section className="p-6">
+          <Button variant="outline" className="w-full" onClick={() => void signOut(auth!)}>
+            <LogOut aria-hidden="true" />
+            {t('Sign out')}
+          </Button>
+        </section>
+      )}
+
+      <p className="flex flex-col items-center gap-0.5 px-6 pt-4 pb-8 text-center text-xs text-muted-foreground">
+        <span className="tracking-[0.3em] text-foreground">SOBRI</span>
+        {t('Sealed with Portuguese cork · Porto')}
+      </p>
+    </div>
+  )
+}
+
 function CellarApp({ store, account }: { store: Store; account?: string }) {
   const { data, profile } = store
   const [view, setView] = useState<View>(SHARED_LINK ? 'sommelier' : 'cellar')
@@ -313,6 +402,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   const typesHere = WINE_TYPES.filter((w) => inCellar.some((b) => b.type === w))
   const cellarName = (b: Bottle) => t(data.cellars.find((c) => c.id === b.cellarId)?.name ?? '')
   const mine = cellarValue(myBottles)
+  const here = cellarValue(inCellar)
   const openCellar = (id: string) => {
     setCellarId(id)
     setStatus('auto')
@@ -383,17 +473,20 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
       store.deleteCellar(selected!.id)
     }
   }
-  const rename = () => {
-    const next = window.prompt(t('Name at the top of your app, for example CAVE MARIA'), title)?.trim()
-    if (next !== undefined) store.saveProfile({ ...profile, title: next.toUpperCase() })
-  }
 
   return (
     <div className="min-h-dvh pb-24">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 pt-5">
         <span className="w-10" aria-hidden="true" />
         <Brand title={title} />
-        <ThemeToggle />
+        <button
+          type="button"
+          onClick={() => setPanel({ kind: 'settings' })}
+          className="flex size-10 items-center justify-center rounded-full border text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {account ? <span className="uppercase">{account[0]}</span> : <UserRound className="size-4" aria-hidden="true" />}
+          <span className="sr-only">{t('Settings')}</span>
+        </button>
       </header>
 
       <main className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-6">
@@ -444,34 +537,53 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
 
         {cellarView && (
           <section aria-labelledby="my-wines" className="flex flex-col gap-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex flex-col gap-0.5">
-                <h1 id="my-wines" className="sb-title text-2xl">
-                  {t('My wines')}
-                </h1>
-                <p className="text-sm text-muted-foreground">
-                  {t('{n} bottles', { n: mine.bottles })} · {euros(mine.total)}
-                </p>
-              </div>
-              <Button variant="outline" className="size-11 rounded-full p-0" onClick={addCellar} aria-label={t('New cellar')}>
-                <Plus aria-hidden="true" />
-              </Button>
-            </div>
-
-            {!showGrid && selected && several && (
-              <div className="flex flex-col gap-1">
+            {!showGrid && selected && several ? (
+              // Inside one cellar: the cellar is the title, with the way back above it.
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => setCellarId(MINE)}
-                  className="flex items-center gap-1 self-start text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                  className="-ml-1 flex items-center gap-0.5 self-start text-xs uppercase tracking-wider text-muted-foreground hover:text-foreground"
                 >
                   <ChevronLeft className="size-4" aria-hidden="true" />
-                  {t('All cellars')}
+                  {t('My wines')}
                 </button>
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="sb-title text-lg">{t(selected.name)}</h2>
-                  {!selectedEditable && <span className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</span>}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <h1 id="my-wines" className="sb-title text-2xl text-balance">
+                      {t(selected.name)}
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                      {t('{n} bottles', { n: here.bottles })}
+                      {here.total > 0 && <> · {euros(here.total)}</>}
+                    </p>
+                    {!selectedEditable && <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>}
+                  </div>
+                  {selectedEditable && store.shareCellar && (
+                    <Button
+                      variant="outline"
+                      className="size-11 shrink-0 rounded-full p-0"
+                      onClick={() => setPanel({ kind: 'share', cellarId: selected.id })}
+                      aria-label={t('Share')}
+                    >
+                      <UserPlus aria-hidden="true" />
+                    </Button>
+                  )}
                 </div>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <h1 id="my-wines" className="sb-title text-2xl">
+                    {t('My wines')}
+                  </h1>
+                  <p className="text-sm text-muted-foreground">
+                    {t('{n} bottles', { n: mine.bottles })} · {euros(mine.total)}
+                  </p>
+                </div>
+                <Button variant="outline" className="size-11 rounded-full p-0" onClick={addCellar} aria-label={t('New cellar')}>
+                  <Plus aria-hidden="true" />
+                </Button>
               </div>
             )}
 
@@ -537,34 +649,16 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                   <TimelineView bottles={visible} onSelect={select} />
                 )}
 
-                {selected && selectedEditable && (
-                  <div className="flex flex-wrap items-center gap-1 text-sm">
-                    {store.shareCellar && (
-                      <Button variant="ghost" className="h-8" onClick={() => setPanel({ kind: 'share', cellarId: selected.id })}>
-                        {t('Share')}
-                      </Button>
-                    )}
-                    {editableCellars.length > 1 && (
-                      <Button variant="danger" className="h-8" onClick={removeCellar}>
-                        {t('Delete cellar')}
-                      </Button>
-                    )}
-                  </div>
-                )}
-
                 <CellarDetails bottles={inCellar} />
+
+                {selected && selectedEditable && editableCellars.length > 1 && (
+                  <Button variant="danger" className="h-8 self-start px-0 text-xs" onClick={removeCellar}>
+                    {t('Delete cellar')}
+                  </Button>
+                )}
               </>
             )}
 
-            {!data.cellars.some((c) => c.name === SHOWCASE_CELLAR) && (
-              <button
-                type="button"
-                onClick={() => store.addCellar(SHOWCASE_CELLAR, showcaseBottles())}
-                className="self-start text-xs text-muted-foreground underline underline-offset-4"
-              >
-                {t('Add showcase wines')}
-              </button>
-            )}
           </section>
         )}
       </main>
@@ -609,30 +703,6 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         </div>
       </nav>
 
-      {view !== 'sommelier' && (
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col items-center gap-1 px-5 py-10 text-center">
-          <span className="font-normal">SOBRI</span>
-          <span className="text-xs text-muted-foreground">{t('Sealed with Portuguese cork · Porto')}</span>
-          <button type="button" onClick={rename} className="text-xs text-muted-foreground underline underline-offset-4">
-            {t('Change the name at the top')}
-          </button>
-          <span className="flex gap-3 text-xs text-muted-foreground">
-            {(['pt', 'en'] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => l !== lang && setLang(l)}
-                className={cn('underline-offset-4', l === lang ? 'text-foreground' : 'underline')}
-              >
-                {l === 'pt' ? 'Português' : 'English'}
-              </button>
-            ))}
-          </span>
-          {account && <Account email={account} />}
-        </div>
-      </footer>
-      )}
 
       <Sheet open={panel !== null} onClose={() => setPanel(null)}>
         {detail && (
@@ -662,6 +732,23 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
           />
         )}
         {sharing && <ShareForm cellar={sharing} account={account} store={store} />}
+        {panel?.kind === 'settings' && (
+          <Settings
+            account={account}
+            profile={profile}
+            title={title}
+            showcase={!data.cellars.some((c) => c.name === SHOWCASE_CELLAR)}
+            onSaveProfile={(p) => {
+              store.saveProfile(p)
+              setPanel(null)
+            }}
+            onShowcase={() => {
+              store.addCellar(SHOWCASE_CELLAR, showcaseBottles())
+              setPanel(null)
+              setView('cellar')
+            }}
+          />
+        )}
         {panel?.kind === 'newCellar' && (
           <NewCellarForm
             onCreate={(name) => {

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
-import { Camera, Loader2, RefreshCw, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
+import { Camera, Loader2, RefreshCw, ShoppingBag, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
 import { aiEnabled, lookUpPrice, resizeToDataUrl, thumbnail } from '../lib/ai'
 import { locale, t } from '../lib/i18n'
 import { scanLabel } from '../lib/scan'
@@ -460,7 +460,9 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
           <h1 id="buy" className="sb-title text-2xl">
             {t('To buy')}
           </h1>
-          <p className="text-sm text-muted-foreground">{t('{n} wines · prices from Garrafeira Nacional or Vivino', { n: list.length })}</p>
+          {list.length > 0 && (
+            <p className="text-sm text-muted-foreground">{t('{n} wines · prices from Garrafeira Nacional or Vivino', { n: list.length })}</p>
+          )}
         </div>
         {aiEnabled && stale.length > 0 && (
           <Button variant="outline" className="rounded-full" onClick={() => void checkPrices(stale)} disabled={checking !== null}>
@@ -478,7 +480,14 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
 
       <ul className="flex flex-col">
         {list.length === 0 && (
-          <li className="py-12 text-center text-sm text-muted-foreground">{t('Nothing saved to buy yet. Snap a wine with the camera button and save it to buy.')}</li>
+          <li className="mt-6 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-muted text-primary">
+              <ShoppingBag className="size-5" aria-hidden="true" />
+            </span>
+            <span className="max-w-xs text-sm text-muted-foreground">
+              {t('Nothing saved to buy yet. Snap a wine with the camera button and save it to buy.')}
+            </span>
+          </li>
         )}
         {list.map((e) => (
           <li key={e.id}>

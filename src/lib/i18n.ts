@@ -441,6 +441,18 @@ const PT: Record<string, string> = {
   "Thanks. It is saved in My palate and shapes the next answers.": "Obrigado. Fica guardado em O meu palato e molda as próximas respostas.",
   "Nothing personal yet, so this is general advice. Rate some wines in My palate to change that.": "Ainda nada pessoal, por isso é um conselho geral. Avalia alguns vinhos em O meu palato para mudar isso.",
 
+  // Settings sheet (2026-10-30)
+  Settings: 'Definições',
+  'This device': 'Este dispositivo',
+  'Signed in with Google': 'Sessão iniciada com Google',
+  'Saved on this device only': 'Guardado só neste dispositivo',
+  'Name at the top': 'Nome no topo',
+  'For example CAVE MARIA': 'Por exemplo CAVE MARIA',
+  Save: 'Guardar',
+  Add: 'Juntar',
+  'Light or dark': 'Claro ou escuro',
+  'Showcase wines': 'Vinhos de exemplo',
+  'Ten sample wines in their own cellar, to try the app.': 'Dez vinhos de exemplo numa garrafeira própria, para experimentar a app.',
   // AI Sommelier as a conversation (2026-10-30)
   'What are we drinking?': 'O que vamos beber?',
   'I know your cellar and your palate, and I keep the day, the hour and the season in mind.':

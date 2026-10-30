@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import { t } from '../lib/i18n'
-import { BAND_LABELS, cellarValue, priceBand } from '../lib/price'
+import { BAND_LABELS, cellarValue, euros, priceBand } from '../lib/price'
 import type { PriceBand } from '../lib/price'
 import { STATUS_ORDER, drinkingWindow } from '../lib/windows'
 import type { WindowStatus } from '../lib/windows'
@@ -319,6 +319,7 @@ export function CellarGrid({
       {cellars.map((c, i) => {
         const inside = bottles.filter((b) => b.cellarId === c.id)
         const count = inside.reduce((n, b) => n + b.quantity, 0)
+        const total = cellarValue(inside).total
         return (
           <li key={c.id}>
             <button type="button" onClick={() => onOpen(c.id)} className="flex w-full flex-col gap-2 text-left">
@@ -333,6 +334,7 @@ export function CellarGrid({
               <span className="sb-title text-[15px] leading-tight">{t(c.name)}</span>
               <span className="-mt-1.5 text-[13px] text-muted-foreground">
                 {count} {t(count === 1 ? 'bottle' : 'bottles')}
+                {total > 0 && <> · {euros(total)}</>}
               </span>
             </button>
           </li>

@@ -5,7 +5,7 @@ import { cn } from './ui'
 // tones. The cellar id picks the motif and its variation, so a cellar always
 // keeps the same cover and no two look alike.
 
-const MOTIFS = ['terraces', 'contours', 'rings', 'cork', 'veins'] as const
+const MOTIFS = ['terraces', 'contours', 'rings', 'cork', 'rows'] as const
 type Motif = (typeof MOTIFS)[number]
 
 const PAPER = '#f3ece3'
@@ -104,22 +104,25 @@ function draw(motif: Motif, rnd: () => number): Art {
       }
       return { bg: '#c99d6b', lines, dots }
     }
-    // Vine veins: bundles of fine curves crossing the square.
-    case 'veins': {
-      for (let b = 0; b < 6; b++) {
-        const x0 = rnd() * 100
-        const x1 = rnd() * 100
-        const cx = rnd() * 100
-        const cy = rnd() * 100
-        const vertical = rnd() < 0.5
-        for (let i = 0; i < 7; i++) {
-          const o = (i - 3) * 1.1
-          const d = vertical
-            ? `M${f(x0 + o)},-2Q${f(cx + o * 2)},${f(cy)} ${f(x1 + o)},102`
-            : `M-2,${f(x0 + o)}Q${f(cx)},${f(cy + o * 2)} 102,${f(x1 + o)}`
-          lines.push({ d, stroke: b % 3 === 0 ? WINE : COPPER, width: i === 3 ? 0.6 : 0.25, opacity: 0.85 })
+    // Vineyard rows running up a hill, wider apart near the eye.
+    case 'rows': {
+      const bend = 10 + rnd() * 14
+      const lean = -8 + rnd() * 16
+      const horizon = 8 + rnd() * 18
+      for (let i = -6; i < 30; i++) {
+        const xb = -60 + i * 7.5
+        const xt = 22 + lean + i * 2.2
+        const pts: string[] = []
+        for (let k = 0; k <= 24; k++) {
+          const u = k / 24
+          const y = 102 - u * (102 - horizon)
+          const x = xb + (xt - xb) * Math.pow(u, 0.7) + bend * Math.sin(u * Math.PI) * (1 - i / 40)
+          pts.push(`${f(x)},${f(y)}`)
         }
+        lines.push({ d: `M${pts.join('L')}`, stroke: i % 6 === 0 ? WINE : COPPER, width: i % 6 === 0 ? 0.55 : 0.35 })
       }
+      // The ridge line along the top of the hill.
+      lines.push({ d: `M-2,${f(horizon + 2)}Q50,${f(horizon - 6)} 102,${f(horizon + 4)}`, stroke: WINE, width: 0.5 })
       return { bg: PAPER, lines }
     }
   }

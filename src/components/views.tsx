@@ -114,22 +114,63 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   )
 }
 
-export function FilterChip({ active, children, className, ...props }: ComponentProps<'button'> & { active: boolean }) {
+// A filter chip as in the Porto guide. "sub" is the quieter second row: outlined when selected.
+export function FilterChip({
+  active,
+  sub = false,
+  children,
+  className,
+  ...props
+}: ComponentProps<'button'> & { active: boolean; sub?: boolean }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       className={cn(
-        'inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors',
+        'inline-flex shrink-0 items-center gap-[7px] rounded-full border transition-colors',
+        sub ? 'h-8 px-2.5 text-[13px]' : 'h-[34px] px-3 text-[13.5px]',
         active
-          ? 'border-foreground bg-foreground text-background [&_.text-muted-foreground]:text-background/60'
-          : 'border-border bg-background hover:border-foreground/40',
+          ? sub
+            ? 'border-foreground bg-muted ring-1 ring-inset ring-foreground'
+            : 'border-foreground bg-foreground text-background [&_.text-muted-foreground]:text-background/70 [&_[data-dot]]:ring-[1.5px]'
+          : 'border-foreground/25 bg-transparent hover:border-foreground/50',
         className,
       )}
       {...props}
     >
       {children}
     </button>
+  )
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T
+  options: { id: T; label: string }[]
+  onChange: (id: T) => void
+  label: string
+}) {
+  return (
+    <div className="inline-flex rounded-full bg-muted p-0.5" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={cn(
+            'h-7 rounded-full px-3 text-xs transition-colors',
+            value === o.id ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

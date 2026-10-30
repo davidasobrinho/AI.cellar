@@ -9,7 +9,7 @@ import { BuyPage, JournalForm, PalatePage } from './components/Journal'
 import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
-import { CellarDetails, CellarGrid, FilterChip, TimelineView, WineList } from './components/views'
+import { CellarDetails, CellarGrid, FilterChip, Segmented, TimelineView, WineList } from './components/views'
 import { StatusDot } from './components/status'
 import { aiEnabled } from './lib/ai'
 import { auth, firebaseEnabled } from './lib/firebase'
@@ -490,9 +490,9 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
               <CellarGrid cellars={data.cellars} bottles={data.bottles} canEdit={store.canEdit} onOpen={openCellar} />
             ) : (
               <>
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col">
                   {typesHere.length > 1 && (
-                    <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('Type')}>
+                    <div className="mb-2.5 flex flex-wrap gap-1.5 border-b border-dashed border-foreground/25 pb-2.5" role="group" aria-label={t('Type')}>
                       <FilterChip active={type === ''} onClick={() => setType('')}>
                         {t('All types')}
                       </FilterChip>
@@ -503,12 +503,12 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                       ))}
                     </div>
                   )}
-                  <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label={t('Drinking window')}>
-                    <FilterChip active={status === null} onClick={() => setStatus(null)}>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Drinking window')}>
+                    <FilterChip sub={typesHere.length > 1} active={status === null} onClick={() => setStatus(null)}>
                       {t('All')} <span className="tabular-nums text-muted-foreground">{scoped.reduce((n, b) => n + b.quantity, 0)}</span>
                     </FilterChip>
                     {statusCounts.map(({ status: st, n }) => (
-                      <FilterChip key={st} active={status === st} onClick={() => setStatus(status === st ? null : st)}>
+                      <FilterChip key={st} sub={typesHere.length > 1} active={status === st} onClick={() => setStatus(status === st ? null : st)}>
                         <StatusDot status={st} />
                         {t(st)} <span className="tabular-nums text-muted-foreground">{n}</span>
                       </FilterChip>
@@ -516,18 +516,19 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3">
+                <div className="mt-2 flex items-center justify-between gap-3 border-t pt-4">
                   <span className="text-[11px] uppercase tracking-widest text-muted-foreground">
                     {visible.length} {t(visible.length === 1 ? 'wine' : 'wines')}
                   </span>
-                  <div className="flex gap-1" role="group" aria-label={t('View')}>
-                    <FilterChip active={layout === 'list'} className="h-8" onClick={() => setLayout('list')}>
-                      {t('List')}
-                    </FilterChip>
-                    <FilterChip active={layout === 'timeline'} className="h-8" onClick={() => setLayout('timeline')}>
-                      {t('Timeline')}
-                    </FilterChip>
-                  </div>
+                  <Segmented
+                    label={t('View')}
+                    value={layout}
+                    onChange={setLayout}
+                    options={[
+                      { id: 'list', label: t('List') },
+                      { id: 'timeline', label: t('Timeline') },
+                    ]}
+                  />
                 </div>
 
                 {layout === 'list' ? (

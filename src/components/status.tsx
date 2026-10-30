@@ -43,7 +43,7 @@ export function StatusBadge({ status, className }: { status: WindowStatus; class
 
 // The status colour as a dot, with a thin light ring so it shows on a dark chip too.
 export function StatusDot({ status, className }: { status: WindowStatus; className?: string }) {
-  return <span className={cn('inline-block size-2 shrink-0 rounded-full ring-1 ring-background', STATUS_BG[status], className)} aria-hidden="true" />
+  return <span data-dot className={cn('inline-block size-2 shrink-0 rounded-full ring-1 ring-background', STATUS_BG[status], className)} aria-hidden="true" />
 }
 
 const STICKER = { green: 'bg-sticker-green', blue: 'bg-sticker-blue', red: 'bg-sticker-red' }

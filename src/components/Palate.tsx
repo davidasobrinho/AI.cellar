@@ -37,7 +37,11 @@ export function PalateSummary({ rated, profile, onSave }: { rated: RatedWine[]; 
         </>
       ) : (
         <p className="border-l-2 border-primary bg-muted/70 p-4 text-sm text-muted-foreground">
-          {t('Your palate graph appears here once you rate a wine.')}
+          {t(
+            rated.length
+              ? 'The graph is drawn from wines you loved or did not like. Yours so far have 3 stars, right in the middle.'
+              : 'Your palate graph appears here once you rate a wine.',
+          )}
         </p>
       )}
 

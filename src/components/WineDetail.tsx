@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { Lock, Pencil, Plus, Trash2, Wine as WineIcon } from 'lucide-react'
 import { BAND_LABELS, euros, priceBand } from '../lib/price'
 import { STATUS_DESCRIPTION, drinkingWindow } from '../lib/windows'
-import type { Bottle, LabelDetails } from '../types'
+import type { Bottle, LabelDetails, Opening } from '../types'
 import { styleStructure } from '../lib/structure'
-import { starsOf } from '../lib/taste'
+import { changeOpening, changeOpinion, openBottle, starsOf, undoOpening } from '../lib/taste'
 import { Stars, TagPicker } from './Journal'
 import { StructureBars } from './PalateGraph'
 import { StatusBadge, Sticker, WindowBar } from './status'
-import { Button, Field, SectionTitle, SheetHeader, cn } from './ui'
+import { Button, Field, SectionTitle, SheetHeader, cn, useUnsaved } from './ui'
 import { locale, t } from '../lib/i18n'
 
 interface Props {
@@ -22,27 +22,24 @@ interface Props {
 }
 
 const YEAR = new Date().getFullYear()
+const NOTHING_SAID: Opening = { date: '', stars: null, note: '', tags: [] }
 
 export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, readOnly = false }: Props) {
-  const [stars, setStars] = useState<number | null>(null)
-  const [note, setNote] = useState('')
-  const [tags, setTags] = useState<string[]>([])
+  // The opening being rated, by date. One left without a rating is ready to be rated.
+  const latest = bottle.openings[0]
+  const [rating, setRating] = useState<string | null>(latest && starsOf(latest) === null ? latest.date : null)
+  const rated = bottle.openings.find((o) => o.date === rating)
   const w = drinkingWindow(bottle)
   const band = priceBand(bottle.priceToday)
   const start = w.dates ? Math.min(w.dates.drinkFrom, YEAR) - 2 : 0
   const end = w.dates ? Math.max(w.dates.drinkUntil, YEAR) + 2 : 0
 
   const open = () => {
-    onChange({
-      ...bottle,
-      quantity: bottle.quantity - 1,
-      openings: [{ date: new Date().toISOString(), stars, rating: null, note, tags }, ...bottle.openings],
-    })
-    setStars(null)
-    setNote('')
-    setTags([])
+    const date = new Date().toISOString()
+    onChange(openBottle(bottle, date))
+    setRating(date)
   }
-  const undo = () => onChange({ ...bottle, quantity: bottle.quantity + 1, openings: bottle.openings.slice(1) })
+  const undo = () => onChange(undoOpening(bottle))
 
   return (
     <>
@@ -143,18 +140,30 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
       </section>
 
       <section className="flex flex-col gap-4 border-b p-6">
-        <SectionTitle>{t(readOnly ? 'Opened' : 'Open a bottle')}</SectionTitle>
+        <SectionTitle>{t(readOnly ? 'Opened' : 'Open and rate')}</SectionTitle>
         {readOnly ? (
           <p className="text-sm text-muted-foreground">{t('This cellar is shared with you to look at. Only its owners can open or change bottles.')}</p>
         ) : (
           <>
-            <Stars value={stars} onChange={(n) => setStars(stars === n ? null : n)} />
-            <TagPicker value={tags} onChange={setTags} />
-            <Field label={t('Occasion, food, what you thought')} value={note} onChange={setNote} />
             <Button className="h-11" onClick={open} disabled={bottle.quantity === 0}>
               <WineIcon aria-hidden="true" />
               {t('Open a bottle')}
             </Button>
+            {!rated && (bottle.quantity > 0 || bottle.opinion) && (
+              <RateOpening
+                key="opinion"
+                opening={bottle.opinion ?? NOTHING_SAID}
+                onChange={(change) => onChange(changeOpinion(bottle, new Date().toISOString(), change))}
+              />
+            )}
+            {rated && (
+              <RateOpening
+                key={rated.date}
+                opening={rated}
+                onChange={(change) => onChange(changeOpening(bottle, rated.date, change))}
+                onDone={() => setRating(null)}
+              />
+            )}
           </>
         )}
 
@@ -168,10 +177,19 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
                   {o.tags && o.tags.length > 0 && ` · ${o.tags.map((tag) => t(tag)).join(', ')}`}
                   {o.note && ` · ${o.note}`}
                 </span>
-                {i === 0 && !readOnly && (
-                  <button type="button" onClick={undo} className="shrink-0 text-xs text-primary underline underline-offset-4">
-                    {t('Undo')}
-                  </button>
+                {!readOnly && (
+                  <span className="flex shrink-0 gap-3 text-xs text-primary">
+                    {o.date !== rating && (
+                      <button type="button" onClick={() => setRating(o.date)} className="underline underline-offset-4">
+                        {t(starsOf(o) === null ? 'Rate it' : 'Edit')}
+                      </button>
+                    )}
+                    {i === 0 && (
+                      <button type="button" onClick={undo} className="underline underline-offset-4">
+                        {t('Undo')}
+                      </button>
+                    )}
+                  </span>
                 )}
               </li>
             ))}
@@ -193,6 +211,39 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
         </Button>
       </div>
     </>
+  )
+}
+
+// What the person thought of the wine, before or after marking a bottle as opened. Every tap is saved at once, and the
+// note when they leave the box.
+function RateOpening({ opening, onChange, onDone }: { opening: Opening; onChange: (change: Partial<Opening>) => void; onDone?: () => void }) {
+  const [note, setNote] = useState(opening.note)
+  const [savedNote, setSavedNote] = useState(opening.note)
+  const stars = starsOf(opening)
+  useUnsaved(note !== savedNote)
+  const saveNote = () => {
+    if (note === savedNote) return
+    onChange({ note })
+    setSavedNote(note)
+  }
+
+  return (
+    <div className="flex flex-col gap-4 border-l-2 border-primary bg-muted/70 p-4">
+      <p className="text-lg leading-snug">{t('How was it?')}</p>
+      <Stars value={stars} onChange={(n) => onChange({ stars: stars === n ? null : n, rating: null })} />
+      <TagPicker value={opening.tags ?? []} onChange={(tags) => onChange({ tags })} />
+      <Field label={t('Occasion, food, what you thought')} value={note} onChange={setNote} onBlur={saveNote} />
+      <div className="flex items-center justify-between gap-3">
+        <p role="status" className="text-xs text-muted-foreground">
+          {t(stars === null ? 'Tap the stars to add it to My palate.' : 'Saved in My palate.')}
+        </p>
+        {onDone && (
+          <Button variant="outline" onClick={onDone}>
+            {t('Done')}
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 

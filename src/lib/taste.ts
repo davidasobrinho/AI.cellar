@@ -1,4 +1,4 @@
-import type { Bottle, Profile, Rated, Rating, Structure, Tasting } from '../types'
+import type { Bottle, Opening, Profile, Rated, Rating, Structure, Tasting } from '../types'
 import { palate, palateInWords, styleStructure } from './structure'
 
 // Everything a person has said about wines they drank: bottles opened from a
@@ -13,6 +13,37 @@ export function starsOf(r: Rated): number | null {
 // What a number of stars means for the palate.
 export function feeling(stars: number): Rating {
   return stars >= 4 ? 'Liked' : stars === 3 ? 'OK' : 'Disliked'
+}
+
+// Bottles opened and not rated yet, newest first, so that they can be rated later.
+export function toRate(bottles: Bottle[]): { bottle: Bottle; opening: Opening }[] {
+  return bottles
+    .flatMap((bottle) => bottle.openings.filter((o) => starsOf(o) === null).map((opening) => ({ bottle, opening })))
+    .sort((a, b) => b.opening.date.localeCompare(a.opening.date))
+}
+
+const said = (o: Opening) => starsOf(o) !== null || Boolean(o.note) || Boolean(o.tags?.length)
+
+// Opening and rating work in any order: a rating given first goes with the bottle opened next.
+export function openBottle(bottle: Bottle, date: string): Bottle {
+  const opening = { stars: null, rating: null, note: '', tags: [], ...bottle.opinion, date }
+  return { ...bottle, quantity: bottle.quantity - 1, openings: [opening, ...bottle.openings], opinion: null }
+}
+
+// Puts the last bottle opened back, and keeps what was said about it.
+export function undoOpening(bottle: Bottle): Bottle {
+  const [last, ...openings] = bottle.openings
+  return { ...bottle, quantity: bottle.quantity + 1, openings, opinion: bottle.opinion ?? (last && said(last) ? last : null) }
+}
+
+export function changeOpinion(bottle: Bottle, date: string, change: Partial<Opening>): Bottle {
+  const opinion = { date, stars: null, rating: null, note: '', tags: [], ...bottle.opinion, ...change }
+  return { ...bottle, opinion: said(opinion) ? opinion : null }
+}
+
+// The bottle with one of its openings changed, such as a rating given after the fact.
+export function changeOpening(bottle: Bottle, date: string, change: Partial<Opening>): Bottle {
+  return { ...bottle, openings: bottle.openings.map((o) => (o.date === date ? { ...o, ...change } : o)) }
 }
 
 export interface RatedWine {
@@ -33,7 +64,7 @@ export interface RatedWine {
 
 export function ratedWines(bottles: Bottle[], journal: Tasting[]): RatedWine[] {
   const opened = bottles.flatMap((b) =>
-    b.openings.flatMap((o) => {
+    [...(b.opinion ? [b.opinion] : []), ...b.openings].flatMap((o) => {
       const stars = starsOf(o)
       if (stars === null) return []
       return [

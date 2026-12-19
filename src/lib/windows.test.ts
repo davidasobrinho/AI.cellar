@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Bottle } from '../types'
 import { cellarValue, priceBand } from './price'
-import { feeling, ratedWines, starsOf } from './taste'
+import { changeOpening, changeOpinion, feeling, openBottle, ratedWines, starsOf, toRate, undoOpening } from './taste'
 import { closingFirst, drinkingWindow } from './windows'
 
 const bottle = (over: Partial<Bottle>): Bottle => ({
@@ -114,5 +114,50 @@ describe('price', () => {
       bottle({ priceToday: null, quantity: 3 }),
     ])
     expect(v).toEqual({ bottles: 6, pricedBottles: 3, total: 56, average: 56 / 3 })
+  })
+})
+
+describe('opening and rating in any order', () => {
+  const stars = (b: Bottle) => ratedWines([b], []).map((r) => r.stars)
+
+  it('counts a rating given first once, before and after opening', () => {
+    const first = changeOpinion(bottle({ quantity: 1 }), 'a', { stars: 4 })
+    expect(stars(first)).toEqual([4])
+    const opened = openBottle(first, 'b')
+    expect(stars(opened)).toEqual([4])
+    expect([opened.quantity, opened.openings[0].date, opened.opinion]).toEqual([0, 'b', null])
+  })
+
+  it('counts a rating given after opening, and keeps it when the opening is undone', () => {
+    const opened = openBottle(bottle({ quantity: 1 }), 'a')
+    expect(stars(opened)).toEqual([])
+    const rated = changeOpening(opened, 'a', { stars: 5 })
+    expect(stars(rated)).toEqual([5])
+    expect(stars(undoOpening(rated))).toEqual([5])
+    expect(undoOpening(rated).quantity).toBe(1)
+    expect(undoOpening(opened).opinion).toBeNull()
+  })
+
+  it('forgets a rating that is taken back', () => {
+    const b = changeOpinion(bottle({}), 'a', { stars: 4 })
+    expect(changeOpinion(b, 'b', { stars: null }).opinion).toBeNull()
+  })
+})
+
+describe('rating a bottle after opening it', () => {
+  const opened = bottle({
+    quantity: 0,
+    openings: [
+      { date: '2026-12-19T20:00:00Z', stars: null, note: '', tags: [] },
+      { date: '2026-12-01T20:00:00Z', stars: 3, note: 'ok', tags: [] },
+    ],
+  })
+
+  it('waits to be rated, and reaches the palate once it is', () => {
+    expect(toRate([opened]).map((r) => r.opening.date)).toEqual(['2026-12-19T20:00:00Z'])
+    const after = changeOpening(opened, '2026-12-19T20:00:00Z', { stars: 5 })
+    expect(toRate([after])).toEqual([])
+    expect(ratedWines([after], []).map((r) => r.stars)).toEqual([5, 3])
+    expect(after.quantity).toBe(0)
   })
 })

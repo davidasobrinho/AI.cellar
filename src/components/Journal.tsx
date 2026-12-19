@@ -6,7 +6,7 @@ import { locale, t } from '../lib/i18n'
 import { mergeRead, scanLabel } from '../lib/scan'
 import type { FriendJournal, Photos, Store } from '../lib/store'
 import { newId } from '../lib/store'
-import { ratedWines, starsOf } from '../lib/taste'
+import { ratedWines, starsOf, toRate } from '../lib/taste'
 import { REGIONS, TASTE_TAGS, WINE_TYPES } from '../types'
 import type { Bottle, Journal as JournalData, Profile, Tasting } from '../types'
 import { PalateSummary } from './Palate'
@@ -294,6 +294,7 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
   const [editing, setEditing] = useState<Tasting | null>(null)
   const [tab, setTab] = useState<PalateTab>('rated')
   const rated = ratedWines(bottles, journal.entries)
+  const unrated = toRate(bottles)
   const feedback = profile.feedback ?? []
 
   const save = (entry: Tasting, photo: string | null | undefined) => {
@@ -333,7 +334,24 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
 
       {tab === 'rated' && (
         <ul className="flex flex-col">
-          {rated.length === 0 && (
+          {unrated.map(({ bottle, opening }) => (
+            <li key={`${bottle.id}:${opening.date}`}>
+              <WineCard
+                title={wineTitle(bottle.name, bottle.vintage)}
+                subtitle={wineSubtitle(bottle)}
+                thumb={bottle.thumb}
+                type={bottle.type}
+                onClick={() => onSelectBottle(bottle.id)}
+                meta={
+                  <>
+                    <span className="text-primary">{t('Opened, not rated yet. Tap to rate it.')}</span>
+                    <span>· {new Date(opening.date).toLocaleDateString(locale)}</span>
+                  </>
+                }
+              />
+            </li>
+          ))}
+          {rated.length === 0 && unrated.length === 0 && (
             <li className="py-12 text-center text-sm text-muted-foreground">
               {t('Nothing rated yet. Use + to add a wine you drank, or open a bottle from your cellar.')}
             </li>

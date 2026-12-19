@@ -179,6 +179,9 @@ export interface Bottle {
   location: string
   notes: string
   openings: Opening[]
+  // A rating given while no bottle was marked as opened. It counts for the palate, and the
+  // next bottle opened takes it over.
+  opinion?: Opening | null
   addedAt: string
   // Added later, so bottles saved before them do not have these three.
   grapes?: string

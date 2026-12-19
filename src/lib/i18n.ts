@@ -515,4 +515,11 @@ export const PT: Record<string, string> = {
   "View": "Vista",
   "How the timeline works": "Como funciona a cronologia",
   "Each wine has a drinking window: when it starts to be good, its peak, and when it starts to fade. A wine read from its label gets a window for that wine and vintage; any other gets an estimate from its type, region and level. Both assume good storage.": "Cada vinho tem uma janela de consumo: quando começa a estar bom, o auge e quando começa a perder-se. Um vinho lido do rótulo tem uma janela para esse vinho e colheita; os outros têm uma estimativa pelo tipo, região e nível. Ambas pressupõem boa conservação.",
+  "How was it?": "Que tal estava?",
+  "Open and rate": "Abrir e avaliar",
+  "Tap the stars to add it to My palate.": "Toca nas estrelas para o juntar a O meu palato.",
+  "Saved in My palate.": "Guardado em O meu palato.",
+  "Opened, not rated yet. Tap to rate it.": "Aberto, ainda por avaliar. Toca para avaliar.",
+  "The graph is drawn from wines you loved or did not like. Yours so far have 3 stars, right in the middle.": "O gráfico usa os vinhos de que gostaste (4 ou 5 estrelas) ou não gostaste (1 ou 2). Os teus, até agora, têm 3 estrelas.",
+  "Done": "Concluído",
 }

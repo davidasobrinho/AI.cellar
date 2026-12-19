@@ -2,12 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { ArrowUp, ArrowUpRight, Camera, House, Mic, MicOff, ShoppingBag, Sparkles, ThumbsDown, ThumbsUp, UtensilsCrossed, X } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { aiEnabled, resizeToDataUrl } from '../lib/ai'
+import { aiEnabled, aiMessage, resizeToDataUrl } from '../lib/ai'
 import { askSommelier } from '../lib/sommelier'
 import { speechAvailable, useSpeech } from '../lib/speech'
 import type { Advice, Place } from '../lib/sommelier'
 import type { Bottle, Profile, SommelierFeedback, Tasting } from '../types'
-import { cn } from './ui'
+import { Button, WaitNote, cn } from './ui'
 import { t } from '../lib/i18n'
 
 // The AI Sommelier as a conversation: pick a moment, say what is happening,
@@ -48,12 +48,15 @@ interface Turn {
   place: Place
   text: string
   photos: string[]
+  // Neither set while the answer is on its way.
   advice: Advice | null
   error: string | null
   helped: boolean | null
 }
 
 interface Props {
+  // Another tab is showing.
+  hidden?: boolean
   // Bottles that can be opened: the selected cellar.
   bottles: Bottle[]
   // Every bottle the person can see, for the ratings behind their taste.
@@ -69,7 +72,7 @@ interface Props {
   onFeedback: (feedback: SommelierFeedback) => void
 }
 
-export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSelect, onSaveToBuy, onFeedback }: Props) {
+export function Sommelier({ hidden, bottles, rated, journal, profile, sharedLink, onSelect, onSaveToBuy, onFeedback }: Props) {
   const [place, setPlace] = useState<Place>(sharedLink ? 'restaurant' : 'home')
   const [text, setText] = useState(sharedLink ?? '')
   const [photos, setPhotos] = useState<string[]>([])
@@ -108,44 +111,50 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
       const urls = await Promise.all(files.map(resizeToDataUrl))
       setPhotos((prev) => [...prev, ...urls].slice(0, MAX_PAGES))
       setAttachError(null)
-    } catch {
-      setAttachError(t('That file could not be opened as an image.'))
+    } catch (err) {
+      setAttachError(aiMessage(err))
     }
   }
 
   const empty = place === 'home' && !bottles.some((b) => b.quantity > 0)
   const canSend = aiEnabled && !asking && !empty && (text.trim() !== '' || photos.length > 0)
 
-  const send = async (e?: FormEvent) => {
+  const send = (e?: FormEvent) => {
     e?.preventDefault()
     if (!canSend) return
-    const said = text.trim()
-    const link = place === 'restaurant' ? (said.match(URL_RE)?.[0] ?? '') : ''
-    const words = link ? said.replace(link, '').trim() : said
-    // A long paste at a restaurant is the wine list itself.
-    const listText = place === 'restaurant' && words.length > 280 ? words : ''
-    // The previous answer, so a follow-up like "something cheaper" makes sense.
-    const last = [...turns].reverse().find((x) => x.place === place && x.advice)
-    const earlier = last
-      ? `Earlier I asked: "${last.text}". You suggested ${last.advice!.picks.map((p) => p.wine).join(', ') || 'nothing'}. Now: `
-      : ''
-    const turn: Turn = { id: Date.now(), place, text: said, photos, advice: null, error: null, helped: null }
+    const turn: Turn = { id: (turns.at(-1)?.id ?? 0) + 1, place, text: text.trim(), photos, advice: null, error: null, helped: null }
     setTurns((all) => [...all, turn])
     setText('')
     setPhotos([])
+    void ask(turn)
+  }
+
+  // Asks for an answer to a message. After a failure the same message, photos included, is asked again.
+  const ask = async (turn: Turn) => {
+    const said = turn.text
+    const link = turn.place === 'restaurant' ? (said.match(URL_RE)?.[0] ?? '') : ''
+    const words = link ? said.replace(link, '').trim() : said
+    // A long paste at a restaurant is the wine list itself.
+    const listText = turn.place === 'restaurant' && words.length > 280 ? words : ''
+    // The previous answer, so a follow-up like "something cheaper" makes sense.
+    const last = [...turns].reverse().find((x) => x.id < turn.id && x.place === turn.place && x.advice)
+    const earlier = last
+      ? `Earlier I asked: "${last.text}". You suggested ${last.advice!.picks.map((p) => p.wine).join(', ') || 'nothing'}. Now: `
+      : ''
+    const update = (change: Partial<Turn>) => setTurns((all) => all.map((x) => (x.id === turn.id ? { ...x, ...change } : x)))
+    update({ error: null })
     setAsking(true)
     try {
       const advice = await askSommelier(
-        { place, food: earlier + (listText ? '' : words), occasion: '', budget: '', photos: turn.photos, link, listText },
+        { place: turn.place, food: earlier + (listText ? '' : words), occasion: '', budget: '', photos: turn.photos, link, listText },
         bottles,
         rated,
         journal,
         profile,
       )
-      setTurns((all) => all.map((x) => (x.id === turn.id ? { ...x, advice } : x)))
+      update({ advice })
     } catch (err) {
-      const why = t('The sommelier could not answer. {why}', { why: err instanceof Error ? err.message : '' })
-      setTurns((all) => all.map((x) => (x.id === turn.id ? { ...x, error: why } : x)))
+      update({ error: aiMessage(err) })
     } finally {
       setAsking(false)
     }
@@ -163,7 +172,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
   }
 
   return (
-    <section aria-labelledby="sommelier" className="mx-auto flex w-full max-w-2xl flex-col pb-44">
+    <section aria-labelledby="sommelier" hidden={hidden} className={cn('mx-auto flex w-full max-w-2xl flex-col pb-44', hidden && 'hidden')}>
       <h1 id="sommelier" className="sr-only">
         {t('AI Sommelier')}
       </h1>
@@ -205,7 +214,7 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
         </div>
       ) : (
         <ol className="flex flex-col gap-8 pt-4">
-          {turns.map((turn, i) => (
+          {turns.map((turn) => (
             <li key={turn.id} className="flex flex-col gap-4">
               <UserMessage turn={turn} />
               {turn.advice ? (
@@ -222,17 +231,19 @@ export function Sommelier({ bottles, rated, journal, profile, sharedLink, onSele
                   onRate={(yes, note) => rate(turn, yes, note)}
                 />
               ) : turn.error ? (
-                <p role="alert" className="pl-9 text-sm text-destructive">
-                  {turn.error}
-                </p>
+                <div className="flex flex-col items-start gap-3 pl-9">
+                  <p role="alert" className="text-sm text-destructive">
+                    {turn.error}
+                  </p>
+                  <Button variant="outline" className="rounded-full" disabled={asking} onClick={() => void ask(turn)}>
+                    {t('Try again')}
+                  </Button>
+                </div>
               ) : (
-                asking &&
-                i === turns.length - 1 && (
-                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                    <Avatar thinking />
-                    <span className="animate-pulse">{PLACES.find((p) => p.id === turn.place)!.thinking}</span>
-                  </div>
-                )
+                <div className="flex items-center gap-3">
+                  <Avatar thinking />
+                  <WaitNote>{PLACES.find((p) => p.id === turn.place)!.thinking}</WaitNote>
+                </div>
               )}
             </li>
           ))}

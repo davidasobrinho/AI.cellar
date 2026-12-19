@@ -1,14 +1,14 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Camera, Loader2 } from 'lucide-react'
-import { resizeToDataUrl } from '../lib/ai'
+import { aiMessage, resizeToDataUrl } from '../lib/ai'
 import { t } from '../lib/i18n'
 import { scanShelf } from '../lib/scan'
 import type { ShelfWine } from '../lib/scan'
 import { newId } from '../lib/store'
 import { REGIONS, WINE_TYPES } from '../types'
 import type { Bottle, Cellar } from '../types'
-import { Button, Field, SelectField, SheetHeader } from './ui'
+import { Button, Field, SelectField, SheetHeader, WaitNote, useUnsaved } from './ui'
 
 interface Found extends ShelfWine {
   key: string
@@ -30,20 +30,38 @@ export function BatchAdd({ cellars, defaultCellarId, onAdd }: Props) {
   const [error, setError] = useState<string | null>(null)
   const photoId = useId()
 
-  const read = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  // The last photo, kept until its wines are read so that a failure does not mean taking it again.
+  const [photo, setPhoto] = useState<string | null>(null)
+  useUnsaved(photo !== null || found.length > 0)
+
+  const read = async (dataUrl: string) => {
     setReading(true)
     setError(null)
     try {
-      const wines = await scanShelf(await resizeToDataUrl(file))
-      if (wines.length === 0) setError(t('No label could be read. Try closer, with more light.'))
+      const wines = await scanShelf(dataUrl)
+      if (wines.length === 0) {
+        setError(t('No label could be read. Try closer, with more light.'))
+        return
+      }
       setFound((prev) => [...prev, ...wines.map((w) => ({ ...w, key: newId(), include: true }))])
+      setPhoto(null)
     } catch (err) {
-      setError(t('The label could not be read. {why}', { why: err instanceof Error ? err.message : '' }))
+      setError(aiMessage(err))
     } finally {
       setReading(false)
+    }
+  }
+
+  const takePhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const dataUrl = await resizeToDataUrl(file)
+      setPhoto(dataUrl)
+      await read(dataUrl)
+    } catch (err) {
+      setError(aiMessage(err))
     }
   }
 
@@ -80,8 +98,19 @@ export function BatchAdd({ cellars, defaultCellarId, onAdd }: Props) {
         >
           {reading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
           {reading ? t('Reading the bottles…') : found.length ? t('Another photo') : t('Take a photo')}
-          <input id={photoId} type="file" accept="image/*" capture="environment" onChange={read} disabled={reading} className="sr-only" />
+          <input id={photoId} type="file" accept="image/*" capture="environment" onChange={takePhoto} disabled={reading} className="sr-only" />
         </label>
+        {reading && <WaitNote />}
+        {photo && (
+          <div className="flex items-center gap-4">
+            <img src={photo} alt={t('Your photo')} className="size-20 shrink-0 rounded-md object-cover" />
+            {error && (
+              <Button variant="outline" onClick={() => void read(photo)}>
+                {t('Try again')}
+              </Button>
+            )}
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}

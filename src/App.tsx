@@ -355,6 +355,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState<string>('')
   const [panel, setPanel] = useState<Panel>(null)
+  const [sommelierOpened, setSommelierOpened] = useState(Boolean(SHARED_LINK))
   const title = profile.title?.trim() || DEFAULT_TITLE
 
   // The name saved on a phone's home screen is the page title when it is added.
@@ -415,7 +416,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
 
   // To buy and the cellar meet here: a recommended wine goes on the list, a bought one into a cellar.
   const saveTasting = (entry: Tasting, photo: string | null | undefined) => {
-    store.saveJournal({ ...store.journal, entries: [entry, ...store.journal.entries.filter((e) => e.id !== entry.id)] })
+    store.saveJournal((now) => ({ ...now, entries: [entry, ...now.entries.filter((e) => e.id !== entry.id)] }))
     if (photo !== undefined) store.savePhoto(entry.id, photo)
   }
   const saveToBuy = (wine: string, price: string) =>
@@ -458,7 +459,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
       thumb: store.photos[entry.id] ?? null,
     }
     store.putBottle(bottle)
-    store.saveJournal({ ...store.journal, entries: store.journal.entries.map((e) => (e.id === entry.id ? { ...e, wantToBuy: false } : e)) })
+    store.saveJournal((now) => ({ ...now, entries: now.entries.map((e) => (e.id === entry.id ? { ...e, wantToBuy: false } : e)) }))
     setView('cellar')
     setCellarId(target.id)
     setPanel({ kind: 'detail', id: bottle.id })
@@ -522,8 +523,10 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         )}
 
         {/* The sommelier draws on the person's own cellars, not on cellars friends share to look at. */}
-        {view === 'sommelier' && (
+        {/* Once opened it stays, hidden, so that an answer on its way is not lost by changing tab. */}
+        {(view === 'sommelier' || sommelierOpened) && (
           <Sommelier
+            hidden={view !== 'sommelier'}
             bottles={myBottles}
             rated={myBottles}
             journal={store.journal.entries}
@@ -686,6 +689,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                 type="button"
                 onClick={() => {
                   if (v.id === 'cellar' && view === 'cellar') setCellarId(MINE)
+                  if (v.id === 'sommelier') setSommelierOpened(true)
                   setView(v.id)
                   window.scrollTo({ top: 0 })
                 }}

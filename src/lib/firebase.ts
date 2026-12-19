@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { ReCaptchaEnterpriseProvider, ReCaptchaV3Provider, initializeAppCheck } from 'firebase/app-check'
 import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -16,7 +16,11 @@ export const firebaseEnabled = Boolean(config.apiKey && config.projectId)
 export const app = firebaseEnabled ? initializeApp(config) : null
 
 export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
+// Kept on the phone too: a wine saved without signal is sent when the signal is back,
+// even if the app was closed in between.
+export const db = app
+  ? initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  : null
 
 // App Check proves a request comes from this app. It is used when a key is set.
 const appCheckKey: string | undefined = import.meta.env.VITE_APPCHECK_SITE_KEY

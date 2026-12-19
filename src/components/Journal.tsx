@@ -1,16 +1,16 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Camera, Loader2, RefreshCw, ShoppingBag, Star, ThumbsDown, ThumbsUp } from 'lucide-react'
-import { aiEnabled, lookUpPrice, resizeToDataUrl, thumbnail } from '../lib/ai'
+import { aiEnabled, aiMessage, lookUpPrice, resizeToDataUrl, thumbnail } from '../lib/ai'
 import { locale, t } from '../lib/i18n'
-import { scanLabel } from '../lib/scan'
-import type { FriendJournal, Photos } from '../lib/store'
+import { mergeRead, scanLabel } from '../lib/scan'
+import type { FriendJournal, Photos, Store } from '../lib/store'
 import { newId } from '../lib/store'
 import { ratedWines, starsOf } from '../lib/taste'
 import { REGIONS, TASTE_TAGS, WINE_TYPES } from '../types'
 import type { Bottle, Journal as JournalData, Profile, Tasting } from '../types'
 import { PalateSummary } from './Palate'
-import { Button, Field, SectionTitle, SelectField, Sheet, SheetHeader, cn } from './ui'
+import { Button, Field, SectionTitle, SelectField, Sheet, SheetHeader, WaitNote, cn, useUnsaved } from './ui'
 import { FilterChip } from './views'
 import { Thumb, WineCard, producerNote, wineSubtitle, wineTitle } from './WineCard'
 
@@ -97,7 +97,28 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
   const [pricing, setPricing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const photoId = useId()
-  const set = <K extends keyof Tasting>(key: K, value: Tasting[K]) => setDraft((d) => ({ ...d, [key]: value }))
+  // The photo at reading size, kept so that a failed reading can be tried again.
+  const [full, setFull] = useState<string | null>(null)
+  const [priceMissed, setPriceMissed] = useState(false)
+  // What the person filled in, which a label reading leaves alone.
+  const [typed, setTyped] = useState<ReadonlySet<PropertyKey>>(new Set())
+  const [edited, setEdited] = useState(false)
+  useUnsaved(edited || photo !== undefined)
+  // The person can go on typing while the label is read, so look at what is typed when it ends.
+  const typedNow = useRef(typed)
+  useEffect(() => {
+    typedNow.current = typed
+  }, [typed])
+  const set = <K extends keyof Tasting>(key: K, value: Tasting[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+    setEdited(true)
+    setTyped((all) => {
+      const next = new Set(all)
+      if (value === '' || value === null) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
   const shownPhoto = photo === undefined ? savedPhoto : photo
 
   const takePhoto = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -106,30 +127,32 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
     if (!file) return
     setError(null)
     try {
-      const full = await resizeToDataUrl(file)
-      setPhoto(await thumbnail(full))
-      if (!aiEnabled) return
-      setScanning(true)
-      const read = await scanLabel([full])
-      setDraft((d) => ({
-        ...d,
-        wine: read.name || d.wine,
-        producer: read.producer,
-        vintage: read.vintage,
-        type: read.type,
-        region: read.region,
-        structure: read.structure ?? null,
-      }))
+      const dataUrl = await resizeToDataUrl(file)
+      setPhoto(await thumbnail(dataUrl))
+      setFull(dataUrl)
+      if (aiEnabled) await scan(dataUrl)
+    } catch (err) {
+      setError(aiMessage(err))
+    }
+  }
+
+  const scan = async (dataUrl: string) => {
+    setError(null)
+    setScanning(true)
+    try {
+      const { name, producer, vintage, type, region, structure } = await scanLabel([dataUrl])
+      setDraft((d) => mergeRead(d, { wine: name, producer, vintage, type, region, structure }, typedNow.current))
       // A wine to buy gets its market price straight away, from the name just read.
-      if (toBuy && read.name) {
+      if (toBuy && name) {
         setPricing(true)
-        lookUpPrice(read.name, read.vintage)
+        setPriceMissed(false)
+        lookUpPrice(name, vintage)
           .then((price) => price && setDraft((d) => ({ ...d, marketPrice: price })))
-          .catch(() => undefined)
+          .catch(() => setPriceMissed(true))
           .finally(() => setPricing(false))
       }
     } catch (err) {
-      setError(t('The label could not be read. {why}', { why: err instanceof Error ? err.message : '' }))
+      setError(aiMessage(err))
     } finally {
       setScanning(false)
     }
@@ -158,8 +181,21 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
             {scanning ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Camera className="size-4" aria-hidden="true" />}
             {t(scanning ? 'Reading the label…' : aiEnabled ? 'Photo of the label: fills in the wine' : 'Photo of the label')}
           </span>
-          <input id={photoId} type="file" accept="image/*" capture="environment" onChange={takePhoto} className="sr-only" />
+          <input id={photoId} type="file" accept="image/*" capture="environment" onChange={takePhoto} disabled={scanning} className="sr-only" />
         </label>
+        {scanning && <WaitNote>{t('You can fill in the rest meanwhile. What you type is kept.')}</WaitNote>}
+        {error && (
+          <div className="flex flex-col items-start gap-3">
+            <p role="alert" className="text-sm text-destructive">
+              {error} {full && t('Your photo is still here, and you can also type the wine in below.')}
+            </p>
+            {full && (
+              <Button variant="outline" onClick={() => void scan(full)}>
+                {t('Try again')}
+              </Button>
+            )}
+          </div>
+        )}
         <Field
           label={t('Wine, as on the label')}
           placeholder={t('Altano Reserva, Soalheiro Alvarinho')}
@@ -189,25 +225,20 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
           <Field label={t('Where')} placeholder={t("Restaurant, shop, friend's")} value={draft.place ?? ''} onChange={(v) => set('place', v)} />
           <Field label={t('Price (€)')} inputMode="decimal" value={draft.price ?? ''} onChange={(v) => set('price', numberOrNull(v))} />
         </div>
-        {(pricing || draft.marketPrice) && (
+        {(pricing || priceMissed || draft.marketPrice) && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             {pricing && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {pricing
               ? t('Looking up the market price…')
               : draft.marketPrice && draft.marketPrice.value > 0
                 ? t('Market price: €{price} at {source}', { price: draft.marketPrice.value.toFixed(2), source: draft.marketPrice.source })
-                : t('No market price found')}
+                : t(priceMissed ? 'The price could not be checked. You can check it later in To buy.' : 'No market price found')}
           </p>
         )}
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={Boolean(draft.wantToBuy)} onChange={(e) => set('wantToBuy', e.target.checked)} className="size-4 accent-primary" />
           {t('I want to buy this one')}
         </label>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
         <Button type="submit" className="mt-2 h-11 tracking-wide">
           {t(entry ? 'Save changes' : draft.stars ? 'Add to my palate' : 'Save to buy')}
         </Button>
@@ -412,7 +443,7 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
 interface BuyProps {
   journal: JournalData
   photos: Photos
-  onSave: (journal: JournalData) => void
+  onSave: Store['saveJournal']
   onSavePhoto: (entryId: string, dataUrl: string | null) => void
   // Bought it: the wine moves into a cellar.
   onBought: (entry: Tasting) => void
@@ -438,15 +469,15 @@ export function BuyPage({ journal, photos, onSave, onSavePhoto, onBought }: BuyP
   // One AI request per wine, one after the other, saving as it goes.
   const checkPrices = async (which: Tasting[]) => {
     setError(null)
-    let entries = journal.entries
     for (const e of which) {
       setChecking(e.wine)
       try {
         const price = await lookUpPrice(e.wine, e.vintage)
-        entries = entries.map((x) => (x.id === e.id ? { ...x, marketPrice: price ?? { value: 0, source: '', url: '', checkedAt: new Date().toISOString() } } : x))
-        onSave({ ...journal, entries })
+        const marketPrice = price ?? { value: 0, source: '', url: '', checkedAt: new Date().toISOString() }
+        // Changes only this price in the journal as it is now: wines added meanwhile stay.
+        onSave((now) => ({ ...now, entries: now.entries.map((x) => (x.id === e.id ? { ...x, marketPrice } : x)) }))
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err))
+        setError(aiMessage(err))
         break
       }
     }

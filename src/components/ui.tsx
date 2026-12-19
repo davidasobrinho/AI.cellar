@@ -89,14 +89,46 @@ export function WaitNote({ children }: { children?: ReactNode }) {
 }
 
 // A panel that slides over the page from the right, full width on a phone.
+// The phone's back button closes the open sheet instead of leaving the app. An open sheet
+// adds one step to the browser's history; closing it another way takes that step out again.
+let openSheets = 0
+const onSheetStep = () => Boolean((window.history.state as { sheet?: boolean } | null)?.sheet)
+const addSheetStep = () => window.history.pushState({ sheet: true }, '')
+function useBackCloses(open: boolean, close: () => boolean) {
+  const latest = useRef(close)
+  useEffect(() => {
+    latest.current = close
+  }, [close])
+  useEffect(() => {
+    if (!open) return
+    openSheets++
+    if (!onSheetStep()) addSheetStep()
+    const onBack = () => {
+      if (!onSheetStep() && !latest.current()) addSheetStep()
+    }
+    window.addEventListener('popstate', onBack)
+    return () => {
+      openSheets--
+      window.removeEventListener('popstate', onBack)
+      // Wait, because another sheet may be taking this one's place.
+      setTimeout(() => {
+        if (openSheets === 0 && onSheetStep()) window.history.back()
+      })
+    }
+  }, [open])
+}
+
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   const unsaved = useRef(false)
   const tell = useCallback((now: boolean) => {
     unsaved.current = now
   }, [])
   const close = useCallback(() => {
-    if (!unsaved.current || window.confirm(t('Close without saving? What you typed and photographed will be lost.'))) onClose()
+    const ok = !unsaved.current || window.confirm(t('Close without saving? What you typed and photographed will be lost.'))
+    if (ok) onClose()
+    return ok
   }, [onClose])
+  useBackCloses(open, close)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
@@ -115,17 +147,20 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
       <div
         role="dialog"
         aria-modal="true"
-        className="absolute inset-y-0 right-0 flex w-full flex-col overflow-y-auto bg-background shadow-xl sm:max-w-md"
+        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-xl sm:max-w-md"
       >
+        {/* Outside the part that scrolls, so it is always in reach. */}
         <button
           type="button"
           onClick={close}
-          className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="absolute right-4 top-4 z-10 flex size-11 items-center justify-center rounded-full border border-background/40 bg-foreground text-background shadow-md"
         >
-          <X className="size-4" aria-hidden="true" />
+          <X className="size-6" aria-hidden="true" />
           <span className="sr-only">{t('Close')}</span>
         </button>
-        <Unsaved.Provider value={tell}>{children}</Unsaved.Provider>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <Unsaved.Provider value={tell}>{children}</Unsaved.Provider>
+        </div>
       </div>
     </div>
   )
@@ -133,7 +168,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 
 export function SheetHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
-    <header className="flex flex-col gap-2 border-b p-6 pr-14">
+    <header className="flex flex-col gap-2 border-b p-6 pr-20">
       <span className="text-xs uppercase tracking-widest text-muted-foreground">{eyebrow}</span>
       <h2 className="sb-title text-xl leading-tight text-balance">{title}</h2>
       {children && <p className="text-sm text-muted-foreground">{children}</p>}

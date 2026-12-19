@@ -41,7 +41,7 @@ export function years(n: number): string {
   return lang === 'pt' ? `${n} ${n === 1 ? 'ano' : 'anos'}` : `${n} ${n === 1 ? 'year' : 'years'}`
 }
 
-const PT: Record<string, string> = {
+export const PT: Record<string, string> = {
   // Menu and frame
   Cellar: 'Garrafeira',
   Journal: 'Diário',
@@ -229,7 +229,6 @@ const PT: Record<string, string> = {
   Notes: 'Notas',
   'Save changes': 'Guardar alterações',
   'Add to cave': 'Juntar à cave',
-  'The label could not be read. {why}': 'Não foi possível ler o rótulo. {why}',
   'That file could not be opened as an image.': 'Não foi possível abrir esse ficheiro como imagem.',
   'Fill in all four years of the drinking window, or leave them all empty.':
     'Preenche os quatro anos da janela de consumo, ou deixa-os todos vazios.',
@@ -366,7 +365,6 @@ const PT: Record<string, string> = {
   ' Your cellar is empty, so there is nothing to pick from yet.': ' A tua garrafeira está vazia, por isso ainda não há nada para escolher.',
   'Thinking…': 'A pensar…',
   'Ask the sommelier': 'Pedir sugestão',
-  'The sommelier could not answer. {why}': 'Não foi possível obter uma sugestão. {why}',
   'Top pick': 'Escolha principal',
   Alternative: 'Alternativa',
   'Open its sheet': 'Abrir a ficha',
@@ -376,9 +374,23 @@ const PT: Record<string, string> = {
   'Advice from an AI model. It can be wrong, so trust your own taste.': 'Conselho de um modelo de IA. Pode errar, por isso confia no teu gosto.',
 
   // AI errors
-  'No answer after 60 seconds.': 'Sem resposta após 60 segundos.',
-  'The AI models are busy right now. Try again in a minute.': 'Os modelos de IA estão ocupados. Tenta de novo daqui a um minuto.',
-  "Today's free AI allowance is used up. It resets within a day.": 'Acabou a quota gratuita de IA de hoje. Renova-se dentro de um dia.',
+  // What went wrong with the AI (2026-12-19)
+  'The AI could not be reached. Check your signal, then try again.': 'Não foi possível chegar à IA. Vê se tens rede e tenta de novo.',
+  'The AI took too long to answer. The signal may be weak here. Try again in a moment.':
+    'A IA demorou demasiado a responder. A rede pode estar fraca aqui. Tenta de novo daqui a pouco.',
+  'The AI is busy right now. Try again in a minute.': 'A IA está ocupada. Tenta de novo daqui a um minuto.',
+  "Today's AI allowance is used up. Try again later today or tomorrow.": 'Acabou a quota de IA de hoje. Tenta mais tarde ou amanhã.',
+  'The AI sent an answer that could not be read. Try again.': 'A resposta da IA veio ilegível. Tenta de novo.',
+  'The AI is not available right now. Trying again may not help.': 'A IA não está disponível agora. Tentar de novo pode não ajudar.',
+  'Something went wrong. Try again.': 'Algo correu mal. Tenta de novo.',
+  'Try again': 'Tentar de novo',
+  'Your photo': 'A tua fotografia',
+  'Your photos are still here, and you can also type the wine in below.': 'As tuas fotografias continuam aqui, e também podes escrever o vinho em baixo.',
+  'Your photo is still here, and you can also type the wine in below.': 'A tua fotografia continua aqui, e também podes escrever o vinho em baixo.',
+  'You can fill in the rest meanwhile. What you type is kept.': 'Podes ir preenchendo o resto. O que escreveres fica.',
+  'Still working. A weak signal makes this slower.': 'Ainda a trabalhar. Com pouca rede demora mais.',
+  'The price could not be checked. You can check it later in To buy.': 'Não foi possível ver o preço. Podes vê-lo mais tarde em Comprar.',
+  'Close without saving? What you typed and photographed will be lost.': 'Fechar sem guardar? Perdes o que escreveste e fotografaste.',
   'No wine list could be read at that link. Try pasting the list instead.':
     'Não foi possível ler uma carta de vinhos nesse link. Experimenta colar a lista.',
 

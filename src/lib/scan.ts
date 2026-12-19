@@ -1,7 +1,7 @@
 import { Schema } from 'firebase/ai'
 import { REGIONS, TIERS, WINE_TYPES } from '../types'
 import type { Bottle } from '../types'
-import { aiEnabled, generateJson } from './ai'
+import { AiError, aiEnabled, generateJson } from './ai'
 import { styleStructure } from './structure'
 import { lang } from './i18n'
 
@@ -70,17 +70,23 @@ The current year is ${new Date().getFullYear()}.`
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- shaped by the schemas above
 type Read = any
 
+// An answer can leave a field out, and Firestore refuses to save a missing one.
+const str = (v: unknown) => (typeof v === 'string' ? v : '')
+const oneOf = <T,>(all: readonly T[], v: unknown, otherwise: T) => (all.includes(v as T) ? (v as T) : otherwise)
+
 function toBottle(r: Read): Omit<ScannedBottle, 'label'> {
+  const type = oneOf(WINE_TYPES, r.type, 'Red')
+  const region = oneOf(REGIONS, r.region, 'Douro')
   const hasWindow = r.drinkFrom > 0 && r.peakFrom >= r.drinkFrom && r.peakTo >= r.peakFrom && r.drinkUntil >= r.peakTo
 
   return {
-    producer: r.producer,
-    name: r.name,
+    producer: str(r.producer),
+    name: str(r.name),
     vintage: r.vintage > 0 ? r.vintage : null,
-    type: r.type,
-    region: r.region,
-    tier: r.tier,
-    grapes: r.grapes,
+    type,
+    region,
+    tier: oneOf(TIERS, r.tier, 'Everyday'),
+    grapes: str(r.grapes),
     structure: [r.body, r.tannin, r.acidity, r.oak, r.fruit].every((n) => n >= 1 && n <= 5)
       ? {
           body: r.body,
@@ -89,10 +95,10 @@ function toBottle(r: Read): Omit<ScannedBottle, 'label'> {
           oak: r.oak,
           fruit: r.fruit,
           // Maturity follows from the vintage, so it is not asked of the model.
-          age: styleStructure({ type: r.type, region: r.region, vintage: r.vintage > 0 ? r.vintage : null }).age,
+          age: styleStructure({ type, region, vintage: r.vintage > 0 ? r.vintage : null }).age,
         }
       : null,
-    notes: r.note,
+    notes: str(r.note),
     window: hasWindow
       ? { drinkFrom: r.drinkFrom, peakFrom: r.peakFrom, peakTo: r.peakTo, drinkUntil: r.drinkUntil }
       : null,
@@ -100,27 +106,29 @@ function toBottle(r: Read): Omit<ScannedBottle, 'label'> {
 }
 
 export async function scanLabel(photos: string[]): Promise<ScannedBottle> {
-  const r: Read = await generateJson(
+  const r = await generateJson<Read>(
     SYSTEM,
     schema,
     'Read these wine label photos (front and/or back) and fill in the cellar record.',
     photos,
+    (a) => typeof a.name === 'string' && typeof a.producer === 'string',
   )
+  if (!r.name && !r.producer) throw new AiError('nolabel')
   return {
     ...toBottle(r),
     label: {
-      designation: r.designation,
-      classification: r.classification,
-      subRegion: r.subRegion,
+      designation: str(r.designation),
+      classification: str(r.classification),
+      subRegion: str(r.subRegion),
       alcohol: r.alcohol > 0 ? r.alcohol : null,
-      volume: r.volume,
-      ageing: r.ageing,
-      closure: r.closure,
-      lot: r.lot,
-      bottledBy: r.bottledBy,
-      serveAt: r.serveAt,
-      decant: r.decant,
-      backLabel: r.backLabel,
+      volume: str(r.volume),
+      ageing: str(r.ageing),
+      closure: str(r.closure),
+      lot: str(r.lot),
+      bottledBy: str(r.bottledBy),
+      serveAt: str(r.serveAt),
+      decant: str(r.decant),
+      backLabel: str(r.backLabel),
     },
   }
 }
@@ -150,6 +158,14 @@ export async function scanShelf(photo: string): Promise<ShelfWine[]> {
     shelfSchema,
     'This photo shows several wine bottles with their front labels facing the camera. List each different wine you can read.',
     [photo],
+    (a) => Array.isArray(a.wines),
   )
   return r.wines.filter((w) => w.name || w.producer).map((w) => ({ ...toBottle(w), count: Math.max(1, w.count || 1) }))
+}
+
+// Puts what was read into a form without losing what the person typed: fields they
+// filled in stay as they are, and something the reading could not find changes nothing.
+export function mergeRead<T extends object>(current: T, read: Partial<T>, typed: ReadonlySet<PropertyKey>): T {
+  const found = Object.entries(read).filter(([key, value]) => !typed.has(key) && value !== '' && value !== null && value !== undefined)
+  return { ...current, ...Object.fromEntries(found) }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 import { clsx } from 'clsx'
 import type { ClassValue } from 'clsx'
@@ -62,23 +62,56 @@ export function ThemeToggle() {
   )
 }
 
+// Lets a form in a sheet say that it holds something not saved yet, so that closing
+// the sheet asks first.
+const Unsaved = createContext<(unsaved: boolean) => void>(() => undefined)
+export function useUnsaved(unsaved: boolean) {
+  const tell = useContext(Unsaved)
+  useEffect(() => {
+    tell(unsaved)
+    return () => tell(false)
+  }, [tell, unsaved])
+}
+
+// What to show while the AI works. After a while it says that the wait is normal.
+const SLOW_MS = 15_000
+export function WaitNote({ children }: { children?: ReactNode }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {slow ? t('Still working. A weak signal makes this slower.') : children}
+    </p>
+  )
+}
+
 // A panel that slides over the page from the right, full width on a phone.
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const unsaved = useRef(false)
+  const tell = useCallback((now: boolean) => {
+    unsaved.current = now
+  }, [])
+  const close = useCallback(() => {
+    if (!unsaved.current || window.confirm(t('Close without saving? What you typed and photographed will be lost.'))) onClose()
+  }, [onClose])
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
     }
-  }, [open, onClose])
+  }, [open, close])
 
   if (!open) return null
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-black/30" onClick={close} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
@@ -86,13 +119,13 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
       >
         <button
           type="button"
-          onClick={onClose}
+          onClick={close}
           className="absolute right-4 top-4 flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-4" aria-hidden="true" />
           <span className="sr-only">{t('Close')}</span>
         </button>
-        {children}
+        <Unsaved.Provider value={tell}>{children}</Unsaved.Provider>
       </div>
     </div>
   )

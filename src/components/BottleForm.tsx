@@ -1,13 +1,13 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Camera, Loader2, X } from 'lucide-react'
-import { resizeToDataUrl, thumbnail } from '../lib/ai'
-import { scanEnabled, scanLabel } from '../lib/scan'
+import { aiMessage, resizeToDataUrl, thumbnail } from '../lib/ai'
+import { mergeRead, scanEnabled, scanLabel } from '../lib/scan'
 import { newId } from '../lib/store'
 import { styleWindow } from '../lib/windows'
 import { REGIONS, TIERS, WINE_TYPES } from '../types'
 import type { Bottle, Cellar, DrinkWindow } from '../types'
-import { Button, Field, SectionTitle, SelectField, SheetHeader, cn } from './ui'
+import { Button, Field, SectionTitle, SelectField, SheetHeader, WaitNote, cn, useUnsaved } from './ui'
 import { t } from '../lib/i18n'
 
 interface Props {
@@ -64,8 +64,24 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
   const [scanning, setScanning] = useState(false)
   const [scanned, setScanned] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Shown next to the photos: the foot of the form is off the screen on a phone.
+  const [scanError, setScanError] = useState<string | null>(null)
+  // What the person filled in, which a label reading leaves alone.
+  const [typed, setTyped] = useState<ReadonlySet<PropertyKey>>(() => new Set(bottle?.notes ? ['notes'] : []))
+  const [yearsTyped, setYearsTyped] = useState(false)
+  const [edited, setEdited] = useState(false)
+  useUnsaved(edited || photos.length > 0)
 
-  const set = <K extends keyof Bottle>(key: K, value: Bottle[K]) => setDraft((d) => ({ ...d, [key]: value }))
+  const set = <K extends keyof Bottle>(key: K, value: Bottle[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+    setEdited(true)
+    setTyped((all) => {
+      const next = new Set(all)
+      if (value === '' || value === null) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
   const isStill = draft.type === 'Red' || draft.type === 'White'
   const estimate = styleWindow(draft)
 
@@ -75,27 +91,36 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
     try {
       const urls = await Promise.all(files.map(resizeToDataUrl))
       setPhotos((prev) => [...prev, ...urls].slice(0, 2))
-      setError(null)
-    } catch {
-      setError(t('That file could not be opened as an image.'))
+      setScanError(null)
+    } catch (err) {
+      setScanError(aiMessage(err))
     }
   }
 
+  // The person can go on typing while the label is read, so look at what is typed when it ends.
+  const typedNow = useRef({ fields: typed, years: yearsTyped })
+  useEffect(() => {
+    typedNow.current = { fields: typed, years: yearsTyped }
+  }, [typed, yearsTyped])
+
   const scan = async () => {
     setScanning(true)
-    setError(null)
+    setScanError(null)
     try {
       const read = await scanLabel(photos)
-      setDraft((d) => ({ ...d, ...read }))
-      setYears({
-        drinkFrom: `${read.window?.drinkFrom ?? ''}`,
-        peakFrom: `${read.window?.peakFrom ?? ''}`,
-        peakTo: `${read.window?.peakTo ?? ''}`,
-        drinkUntil: `${read.window?.drinkUntil ?? ''}`,
-      })
+      setDraft((d) => mergeRead(d, read, typedNow.current.fields))
+      const window = read.window
+      if (window && !typedNow.current.years) {
+        setYears({
+          drinkFrom: `${window.drinkFrom}`,
+          peakFrom: `${window.peakFrom}`,
+          peakTo: `${window.peakTo}`,
+          drinkUntil: `${window.drinkUntil}`,
+        })
+      }
       setScanned(true)
     } catch (e) {
-      setError(t('The label could not be read. {why}', { why: e instanceof Error ? e.message : '' }))
+      setScanError(aiMessage(e))
     } finally {
       setScanning(false)
     }
@@ -145,9 +170,15 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
           </div>
           <Button onClick={scan} disabled={photos.length === 0 || scanning} className="h-11 tracking-wide">
             {scanning ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Camera aria-hidden="true" />}
-            {t(scanning ? 'Reading label…' : scanned ? 'Read again' : 'Read label')}
+            {t(scanning ? 'Reading label…' : scanError ? 'Try again' : scanned ? 'Read again' : 'Read label')}
           </Button>
-          {scanned && !error && (
+          {scanning && <WaitNote>{t('You can fill in the rest meanwhile. What you type is kept.')}</WaitNote>}
+          {scanError && (
+            <p role="alert" className="text-sm text-destructive">
+              {scanError} {photos.length > 0 && t('Your photos are still here, and you can also type the wine in below.')}
+            </p>
+          )}
+          {scanned && !scanning && !scanError && (
             <p className="border-l-2 border-primary bg-muted/70 p-3 text-sm text-muted-foreground">
               {t('Label read. The drinking window and serving notes are estimates. Check everything before saving.')}
             </p>
@@ -192,7 +223,11 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
               inputMode="numeric"
               placeholder={estimate ? `${estimate[key]}` : ''}
               value={years[key]}
-              onChange={(v) => setYears((y) => ({ ...y, [key]: v }))}
+              onChange={(v) => {
+                setYears((y) => ({ ...y, [key]: v }))
+                setYearsTyped(v !== '' || WINDOW_FIELDS.some(([k]) => k !== key && years[k] !== ''))
+                setEdited(true)
+              }}
             />
           ))}
         </div>

@@ -118,5 +118,5 @@ export async function askSommelier(
     .filter(Boolean)
     .join('\n\n')
 
-  return generateJson<Advice>(SYSTEM, schema, prompt, q.place === 'home' ? [] : q.photos)
+  return generateJson<Advice>(SYSTEM, schema, prompt, q.place === 'home' ? [] : q.photos, (a) => Boolean(a.summary) && Array.isArray(a.picks))
 }

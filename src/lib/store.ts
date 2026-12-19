@@ -41,7 +41,9 @@ export interface Store {
   saveProfile: (profile: Profile) => void
   // The person's wine journal, which the friends listed in it can read.
   journal: Journal
-  saveJournal: (journal: Journal) => void
+  // Give a function when the change starts from something read earlier, so that it
+  // applies to the journal as it is now.
+  saveJournal: (change: Journal | ((now: Journal) => Journal)) => void
   friendJournals: FriendJournal[]
   photos: Photos
   savePhoto: (entryId: string, dataUrl: string | null) => void
@@ -163,6 +165,8 @@ export function useFirebaseStore(email: string): Store {
     const mine = query(collection(db!, 'cellars'), where('members', 'array-contains', email))
     return onSnapshot(
       mine,
+      // Also tells when the server confirms that there is nothing, after an empty answer from the phone.
+      { includeMetadataChanges: true },
       (snap) => {
         if (snap.empty) {
           // A first sign-in gets a cellar to start with. Wait for the server's
@@ -204,12 +208,22 @@ export function useFirebaseStore(email: string): Store {
   }, [cellarIds])
 
   // The taste profile lives at profiles/{email}, readable only by that person.
-  const [profile, setProfile] = useState<Profile>(NO_PROFILE)
+  // It and the journal are each saved as one whole document, so a change must start from
+  // the server's copy: an old one kept on this phone would undo changes made on another.
+  // Until that copy arrives they are null and the app is not ready.
+  const [savedProfile, setProfile] = useState<Profile | null>(null)
+  const profile = savedProfile ?? NO_PROFILE
+  const profileLoaded = useRef(false)
   useEffect(
     () =>
       onSnapshot(
         doc(db!, 'profiles', email),
-        (snap) => setProfile({ ...NO_PROFILE, ...(snap.data() as Partial<Profile> | undefined) }),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (snap.metadata.fromCache && !profileLoaded.current) return
+          profileLoaded.current = true
+          setProfile({ ...NO_PROFILE, ...(snap.data() as Partial<Profile> | undefined) })
+        },
         fail('reading your taste profile'),
       ),
     [email],
@@ -219,16 +233,26 @@ export function useFirebaseStore(email: string): Store {
 
   // The journal lives at journals/{email}, readable by the friends it lists.
   const [journal, setJournal] = useState<Journal | null>(null)
+  const latestJournal = useRef<Journal | null>(null)
   useEffect(
     () =>
       onSnapshot(
         doc(db!, 'journals', email),
-        (snap) => setJournal({ ...NO_JOURNAL, ...(snap.data() as Partial<Journal> | undefined) }),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (snap.metadata.fromCache && !latestJournal.current) return
+          latestJournal.current = { ...NO_JOURNAL, ...(snap.data() as Partial<Journal> | undefined) }
+          setJournal(latestJournal.current)
+        },
         fail('reading your journal'),
       ),
     [email],
   )
-  const saveJournal = (next: Journal) => void setDoc(doc(db!, 'journals', email), next).catch(fail('saving your journal'))
+  const saveJournal: Store['saveJournal'] = (change) => {
+    const next = typeof change === 'function' ? change(latestJournal.current ?? NO_JOURNAL) : change
+    latestJournal.current = next
+    setDoc(doc(db!, 'journals', email), next).catch(fail('saving your journal'))
+  }
   useMoveOldTastings(profile, journal, saveProfile, saveJournal)
 
   // Journal photos live at journals/{email}/photos/{entryId}, one small document each.
@@ -290,7 +314,7 @@ export function useFirebaseStore(email: string): Store {
       const ref = doc(db!, 'journals', email, 'photos', id)
       ;(dataUrl ? setDoc(ref, { data: dataUrl }) : deleteDoc(ref)).catch(fail('saving the photo'))
     },
-    ready: editable !== null && journal !== null,
+    ready: editable !== null && journal !== null && savedProfile !== null,
     error,
     putBottle: (bottle) => {
       const before = data.bottles.find((b) => b.id === bottle.id)

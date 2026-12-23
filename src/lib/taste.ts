@@ -118,7 +118,7 @@ export function tasteText(bottles: Bottle[], journal: Tasting[], profile: Profil
   const rated = ratedWines(bottles, journal)
   const lines = rated.map((r) => {
     const why = [...r.tags, r.note].filter(Boolean).join('; ')
-    return `${r.stars}/5: ${r.wine} (${r.type}, ${r.region})${why ? `. ${why}` : ''}`
+    return `${r.stars}/5: ${r.wine} (${[r.type, r.region, r.grapes].filter(Boolean).join(', ')})${why ? `. ${why}` : ''}`
   })
   const wanted = journal.filter((t) => t.wantToBuy).map((t) => t.wine)
   const shape = [...palateInWords(palate(rated)), ...preferencesInWords(preferences(rated))]

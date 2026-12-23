@@ -3,7 +3,7 @@ import { t } from '../lib/i18n'
 import { vivinoUrl } from '../lib/vivino'
 import { cn } from './ui'
 
-// Opens Vivino's search for the wine in a new tab, or in the Vivino app when the phone has it.
+// Finds the wine's Vivino page through a Google search, in a new tab.
 export function VivinoLink({ wine, className }: { wine: Parameters<typeof vivinoUrl>[0]; className?: string }) {
   const href = vivinoUrl(wine)
   if (!href) return null

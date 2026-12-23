@@ -11,6 +11,7 @@ import { StructureBars } from './PalateGraph'
 import { StatusBadge, Sticker, WindowBar } from './status'
 import { Button, Field, SectionTitle, SheetHeader, cn, useUnsaved } from './ui'
 import { locale, t } from '../lib/i18n'
+import { servingTips } from '../lib/serving'
 import { VivinoLink } from './VivinoLink'
 
 interface Props {
@@ -97,6 +98,16 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
             <Lock aria-hidden="true" />
             {t(bottle.hold ? 'Free it to drink' : 'Do not open')}
           </Button>
+        )}
+        {servingTips(bottle, w, YEAR).length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t('When you open it')}</p>
+            <ul className="flex flex-col gap-1 text-sm">
+              {servingTips(bottle, w, YEAR).map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </div>
         )}
         <p className="text-xs text-muted-foreground">{w.why}</p>
       </section>

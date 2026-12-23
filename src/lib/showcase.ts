@@ -75,13 +75,14 @@ export function showcaseBottles(): Omit<Bottle, 'cellarId'>[] {
 // show what the graph looks like before a person has rated wines of their own.
 export function samplePalate(): RatedWine[] {
   return PICKS.map((pick) => {
-    const [, name, type, region, , , , , issue, issued] = pick
+    const [, name, type, region, , grapes, , , issue, issued] = pick
     return {
       key: `sample-${issue}-${name}`,
       date: issued,
       wine: name,
       type,
       region,
+      grapes,
       stars: 5,
       rating: 'Liked',
       tags: [],

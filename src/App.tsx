@@ -477,7 +477,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
     store.saveJournal((now) => ({ ...now, entries: [entry, ...now.entries.filter((e) => e.id !== entry.id)] }))
     if (photo !== undefined) store.savePhoto(entry.id, photo)
   }
-  const saveToBuy = (wine: string, price: string) =>
+  const saveToBuy = (wine: string, price: string, pick?: string) =>
     saveTasting(
       {
         id: crypto.randomUUID(),
@@ -490,6 +490,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
         stars: null,
         price: Number(price.replace(/[^\d.,]/g, '').replace(',', '.')) || null,
         wantToBuy: true,
+        ...(pick ? { pick } : {}),
       },
       undefined,
     )
@@ -567,6 +568,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
             onSavePhoto={store.savePhoto}
             onSaveProfile={store.saveProfile}
             onSelectBottle={(id) => setPanel({ kind: 'detail', id })}
+            onSaveToBuy={(wine) => saveToBuy(wine, '')}
           />
         )}
 
@@ -593,6 +595,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
             onSelect={select}
             onSaveToBuy={saveToBuy}
             onFeedback={(f) => store.saveProfile({ ...profile, feedback: [f, ...(profile.feedback ?? [])].slice(0, 50) })}
+            onPick={(p) => store.saveProfile({ ...profile, picks: [p, ...(profile.picks ?? [])].slice(0, 100) })}
           />
         )}
 

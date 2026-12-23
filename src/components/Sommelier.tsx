@@ -6,7 +6,7 @@ import { aiEnabled, aiMessage, resizeToDataUrl } from '../lib/ai'
 import { askSommelier } from '../lib/sommelier'
 import { speechAvailable, useSpeech } from '../lib/speech'
 import type { Advice, Place } from '../lib/sommelier'
-import type { Bottle, Profile, SommelierFeedback, Tasting } from '../types'
+import type { Bottle, Profile, SommelierFeedback, SommelierPick, Tasting } from '../types'
 import { Button, WaitNote, cn } from './ui'
 import { VivinoLink } from './VivinoLink'
 import { t } from '../lib/i18n'
@@ -53,6 +53,8 @@ interface Turn {
   advice: Advice | null
   error: string | null
   helped: boolean | null
+  // When the answer came, which also identifies its first choice.
+  answeredAt?: string
 }
 
 interface Props {
@@ -68,12 +70,14 @@ interface Props {
   sharedLink?: string
   onSelect: (bottle: Bottle) => void
   // Keep a recommended wine on the list to buy.
-  onSaveToBuy: (wine: string, price: string) => void
+  onSaveToBuy: (wine: string, price: string, pick?: string) => void
+  // The first choice of each answer, to count later how often it was liked.
+  onPick?: (pick: SommelierPick) => void
   // Whether an answer helped, so the sommelier learns from it.
   onFeedback: (feedback: SommelierFeedback) => void
 }
 
-export function Sommelier({ hidden, bottles, rated, journal, profile, sharedLink, onSelect, onSaveToBuy, onFeedback }: Props) {
+export function Sommelier({ hidden, bottles, rated, journal, profile, sharedLink, onSelect, onSaveToBuy, onFeedback, onPick }: Props) {
   const [place, setPlace] = useState<Place>(sharedLink ? 'restaurant' : 'home')
   const [text, setText] = useState(sharedLink ?? '')
   const [photos, setPhotos] = useState<string[]>([])
@@ -153,7 +157,10 @@ export function Sommelier({ hidden, bottles, rated, journal, profile, sharedLink
         journal,
         profile,
       )
-      update({ advice })
+      const answeredAt = new Date().toISOString()
+      update({ advice, answeredAt })
+      const top = advice.picks[0]
+      if (top?.wine) onPick?.({ date: answeredAt, wine: top.wine, bottleId: top.bottleId ?? '' })
     } catch (err) {
       update({ error: aiMessage(err) })
     } finally {
@@ -226,7 +233,7 @@ export function Sommelier({ hidden, bottles, rated, journal, profile, sharedLink
                   saved={saved}
                   onSelect={onSelect}
                   onSave={(wine, price) => {
-                    onSaveToBuy(wine, price)
+                    onSaveToBuy(wine, price, wine === turn.advice?.picks[0]?.wine ? turn.answeredAt : undefined)
                     setSaved((all) => [...all, wine])
                   }}
                   onRate={(yes, note) => rate(turn, yes, note)}

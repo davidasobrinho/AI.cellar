@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { samplePalate } from '../lib/showcase'
 import { palate } from '../lib/structure'
 import type { RatedWine } from '../lib/taste'
-import type { Profile } from '../types'
+import type { Bottle, Profile, Tasting } from '../types'
+import { clarity } from '../lib/clarity'
+import { Clarity, HitRateLine, NextToTry, Preferences } from './PalateClarity'
 import { PalateGraph } from './PalateGraph'
 import { SectionTitle } from './ui'
 import { t } from '../lib/i18n'
@@ -12,7 +14,21 @@ const strength = (n: number) =>
 
 // What the sommelier knows about a person's taste, at the top of their journal:
 // the graph drawn from their ratings, and their own words. Both stay private.
-export function PalateSummary({ rated, profile, onSave }: { rated: RatedWine[]; profile: Profile; onSave: (profile: Profile) => void }) {
+export function PalateSummary({
+  rated,
+  profile,
+  onSave,
+  bottles = [],
+  journal = [],
+  onSaveToBuy,
+}: {
+  rated: RatedWine[]
+  profile: Profile
+  onSave: (profile: Profile) => void
+  bottles?: Bottle[]
+  journal?: Tasting[]
+  onSaveToBuy?: (wine: string) => void
+}) {
   const [about, setAbout] = useState(profile.about)
   const [example, setExample] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -22,7 +38,7 @@ export function PalateSummary({ rated, profile, onSave }: { rated: RatedWine[]; 
     <section aria-label={t('Your palate')} className="flex flex-col gap-4 border-y py-5">
       <div className="flex items-baseline justify-between gap-4">
         <SectionTitle>{t(example ? "Example: João's palate" : 'Your palate')}</SectionTitle>
-        <span className="text-xs text-muted-foreground">{strength(rated.length)}</span>
+        <span className="text-xs text-muted-foreground">{clarity(rated).clear ? t('Clear') : strength(rated.length)}</span>
       </div>
 
       {example ? (
@@ -43,6 +59,15 @@ export function PalateSummary({ rated, profile, onSave }: { rated: RatedWine[]; 
               : 'Your palate graph appears here once you rate a wine.',
           )}
         </p>
+      )}
+
+      {!example && (
+        <>
+          <Preferences rated={rated} />
+          <Clarity rated={rated} />
+          <HitRateLine profile={profile} bottles={bottles} journal={journal} />
+          <NextToTry rated={rated} bottles={bottles} journal={journal} profile={profile} onSaveProfile={onSave} onSaveToBuy={onSaveToBuy} />
+        </>
       )}
 
       <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-xs">

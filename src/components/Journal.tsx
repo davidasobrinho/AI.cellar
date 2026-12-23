@@ -141,8 +141,8 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
     setError(null)
     setScanning(true)
     try {
-      const { name, producer, vintage, type, region, structure } = await scanLabel([dataUrl])
-      setDraft((d) => mergeRead(d, { wine: name, producer, vintage, type, region, structure }, typedNow.current))
+      const { name, producer, vintage, type, region, structure, grapes } = await scanLabel([dataUrl])
+      setDraft((d) => mergeRead(d, { wine: name, producer, vintage, type, region, structure, grapes }, typedNow.current))
       // A wine to buy gets its market price straight away, from the name just read.
       if (toBuy && name) {
         setPricing(true)
@@ -213,6 +213,7 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
           <SelectField label={t('Type')} value={draft.type} options={WINE_TYPES} onChange={(v) => set('type', v)} />
           <SelectField label={t('Region')} value={draft.region} options={REGIONS} onChange={(v) => set('region', v)} />
         </div>
+        <Field label={t('Grapes')} placeholder="Touriga Nacional, Encruzado…" value={draft.grapes ?? ''} onChange={(v) => set('grapes', v)} />
       </section>
 
       <section className="flex flex-col gap-4 border-b p-6">
@@ -285,6 +286,7 @@ interface PalateProps {
   onSavePhoto: (entryId: string, dataUrl: string | null) => void
   onSaveProfile: (profile: Profile) => void
   onSelectBottle: (bottleId: string) => void
+  onSaveToBuy?: (wine: string) => void
 }
 
 type PalateTab = 'rated' | 'sommelier' | 'friends'
@@ -292,7 +294,7 @@ type PalateTab = 'rated' | 'sommelier' | 'friends'
 // My palate: what the person has drunk and thought of it, at home or out, plus
 // what they told the AI sommelier. Where the sommelier learns about them, and
 // where they see their own taste take shape.
-export function PalatePage({ journal, photos, bottles, friendJournals, canShare, profile, onSave, onSavePhoto, onSaveProfile, onSelectBottle }: PalateProps) {
+export function PalatePage({ journal, photos, bottles, friendJournals, canShare, profile, onSave, onSavePhoto, onSaveProfile, onSelectBottle, onSaveToBuy }: PalateProps) {
   const [editing, setEditing] = useState<Tasting | null>(null)
   const [tab, setTab] = useState<PalateTab>('rated')
   const rated = ratedWines(bottles, journal.entries)
@@ -318,7 +320,7 @@ export function PalatePage({ journal, photos, bottles, friendJournals, canShare,
         <p className="text-sm text-muted-foreground">{t('{n} wines rated', { n: rated.length })}</p>
       </div>
 
-      <PalateSummary rated={rated} profile={profile} onSave={onSaveProfile} />
+      <PalateSummary rated={rated} profile={profile} onSave={onSaveProfile} bottles={bottles} journal={journal.entries} onSaveToBuy={onSaveToBuy} />
 
       <div className="flex flex-wrap gap-1.5 border-b pb-4" role="group">
         <FilterChip active={tab === 'rated'} onClick={() => setTab('rated')}>

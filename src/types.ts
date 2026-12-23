@@ -100,6 +100,10 @@ export interface Tasting extends Rated {
   // Where it was drunk or bought: a restaurant, a friend's, a shop.
   place?: string
   wantToBuy?: boolean
+  // Comma-separated grape varieties, when known.
+  grapes?: string
+  // The date of the sommelier's pick this was saved from, to count whether it was liked.
+  pick?: string
   structure?: Structure | null
   // What it costs today, from Garrafeira Nacional or Vivino, with where it was found.
   marketPrice?: { value: number; source: string; url: string; checkedAt: string } | null
@@ -118,6 +122,10 @@ export interface Profile {
   buying?: BuyingRules
   // What the person said about the sommelier's answers, newest first.
   feedback?: SommelierFeedback[]
+  // The sommelier's first choice in each answer, newest first, to measure how often it was right.
+  picks?: SommelierPick[]
+  // The last "Next to try" suggestions, kept so they are not asked for again every visit.
+  nextToTry?: { date: string; tips: NextTip[] }
 }
 
 export interface BuyingRules {
@@ -125,6 +133,23 @@ export interface BuyingRules {
   monthlyBudget: number | null
   // In the person's own words: what a good deal is, what the cellar needs.
   rules: string
+}
+
+export interface SommelierPick {
+  date: string
+  wine: string
+  // The cellar bottle it named, or empty when it was a wine to buy or order.
+  bottleId: string
+}
+
+// A wine style to try, from what the person likes.
+export interface NextTip {
+  style: string
+  producers: string
+  // The evidence, in the person's own ratings.
+  reason: string
+  // Further from what they usually like.
+  stretch: boolean
 }
 
 export interface SommelierFeedback {

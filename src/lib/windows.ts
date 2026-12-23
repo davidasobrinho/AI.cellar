@@ -71,7 +71,24 @@ const STABLE: WineType[] = ['Tawny or other Port', 'Madeira', 'Moscatel']
 // Regions whose serious reds are built on tannin and acidity and keep longer.
 const LONG_LIVED_RED_REGIONS: Region[] = ['Douro', 'Dão', 'Bairrada']
 
-function offsetsFor(type: WineType, region: Region, tier: Tier): Offsets | null {
+// In Portugal "Reserva" is a legal label, not a promise of ageing, and many estates sell
+// their serious red with no label at all. So for a red, the price corrects the level: a
+// Reserva under CHEAP_RESERVA euros gets the everyday window, and an everyday red from
+// SERIOUS_RED euros gets the Reserva one. Checked against critics in windows.critics.test.ts.
+export const CHEAP_RESERVA = 10
+export const SERIOUS_RED = 15
+
+const priceOf = (b: Partial<Pick<Bottle, 'priceToday' | 'pricePaid'>>) => b.priceToday ?? b.pricePaid ?? null
+
+function levelOf(type: WineType, tier: Tier, price: number | null): Tier {
+  if (type !== 'Red' || price === null || price <= 0) return tier
+  if (tier === 'Reserva' && price < CHEAP_RESERVA) return 'Everyday'
+  if (tier === 'Everyday' && price >= SERIOUS_RED) return 'Reserva'
+  return tier
+}
+
+function offsetsFor(type: WineType, region: Region, given: Tier, price: number | null = null): Offsets | null {
+  const tier = levelOf(type, given, price)
   if (type === 'Red' || type === 'White') {
     const base = STILL[type][tier]
     if (type === 'Red' && tier !== 'Everyday' && LONG_LIVED_RED_REGIONS.includes(region)) {
@@ -83,11 +100,11 @@ function offsetsFor(type: WineType, region: Region, tier: Tier): Offsets | null 
 }
 
 type Windowed = Pick<Bottle, 'type' | 'region' | 'tier' | 'vintage' | 'window' | 'hold'> &
-  Partial<Pick<Bottle, 'id' | 'cellarId' | 'producer' | 'openings' | 'windowSource'>>
+  Partial<Pick<Bottle, 'id' | 'cellarId' | 'producer' | 'openings' | 'windowSource' | 'priceToday' | 'pricePaid'>>
 
 // The style estimate alone, for showing next to a window set by hand or for prefilling one.
 export function styleWindow(bottle: Windowed): DrinkWindow | null {
-  const offsets = offsetsFor(bottle.type, bottle.region, bottle.tier)
+  const offsets = offsetsFor(bottle.type, bottle.region, bottle.tier, priceOf(bottle))
   if (bottle.vintage === null || offsets === null) return null
   const [drinkFrom, peakFrom, peakTo, drinkUntil] = offsets.map((o) => bottle.vintage! + o)
   return { drinkFrom, peakFrom, peakTo, drinkUntil }
@@ -262,10 +279,14 @@ function whyOf(b: Windowed, origin: 'label' | 'hand' | 'style' | null, notes: st
   if (origin === 'hand') first = t('Set by you.')
   else if (origin === 'label') first = t('Read from the label of this wine and vintage.')
   else if (origin === 'style') {
-    const o = offsetsFor(b.type, b.region, b.tier)!
+    const price = priceOf(b)
+    const o = offsetsFor(b.type, b.region, b.tier, price)!
+    const tier = levelOf(b.type, b.tier, price)
     const still = b.type === 'Red' || b.type === 'White'
-    const what = !still ? t(b.type) : lang === 'pt' ? `${t(b.type)} ${t(b.tier)}, ${t(b.region)}` : `${t(b.region)} ${t(b.tier)} ${t(b.type)}`
+    const what = !still ? t(b.type) : lang === 'pt' ? `${t(b.type)} ${t(tier)}, ${t(b.region)}` : `${t(b.region)} ${t(tier)} ${t(b.type)}`
     first = t('Rule of thumb for a {what}: drinkable {a} to {b} years after the vintage.', { what, a: o[0], b: o[3] })
+    if (tier === 'Everyday' && b.tier !== tier) first += ' ' + t('A Reserva under {n} € is usually made to drink young.', { n: CHEAP_RESERVA })
+    if (tier === 'Reserva' && b.tier !== tier) first += ' ' + t('A red from {n} € is usually made to keep.', { n: SERIOUS_RED })
   } else if (status === 'Ready any time') first = t('Aged before bottling, so it keeps without improving.')
   else if (b.vintage === null) first = t('Add a vintage to get an estimate.')
   else first = t('No rule for this type yet. Set a window by hand.')

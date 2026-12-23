@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { shouldRefresh, usableTips } from './clarity'
 import type { RatedWine } from './taste'
 
-const tip = (style: string, stretch = false) => ({ style, producers: 'Quinta dos Roques', reason: 'You liked 4 of 5 Dão reds', stretch })
+const tip = (style: string, stretch = false) => ({ style, producer: 'Quinta dos Roques', wine: 'Encruzado', reason: 'You liked 4 of 5 Dão reds', stretch })
 const disliked = { wine: 'Monte Velho 2019', stars: 2 } as RatedWine
 
 describe('usableTips', () => {
@@ -25,5 +25,15 @@ describe('shouldRefresh', () => {
     expect(shouldRefresh({ about: '', tastings: [] }, now)).toBe(true)
     expect(shouldRefresh({ about: '', tastings: [], nextToTry: { date: '2026-12-20T12:00:00Z', tips: [] } }, now)).toBe(false)
     expect(shouldRefresh({ about: '', tastings: [], nextToTry: { date: '2026-12-15T12:00:00Z', tips: [] } }, now)).toBe(true)
+  })
+})
+
+describe('a named wine', () => {
+  it('is required for every tip', () => {
+    expect(usableTips([tip('A'), { ...tip('B'), wine: '' }, tip('C', true)], [])).toBe(false)
+    expect(usableTips([tip('A'), { ...tip('B'), producer: undefined }, tip('C', true)], [])).toBe(false)
+  })
+  it('is checked against wines the person disliked', () => {
+    expect(usableTips([tip('A'), { ...tip('B'), producer: 'Esporão', wine: 'Monte Velho 2019' }, tip('C', true)], [disliked])).toBe(false)
   })
 })

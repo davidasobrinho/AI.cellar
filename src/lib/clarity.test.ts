@@ -70,3 +70,11 @@ describe('hitRate', () => {
     expect(hitRate([{ date: '2026-03-01', wine: 'A', bottleId: 'b1' }], [bottle('b1', [])], [])).toEqual({ matched: 0, liked: 0 })
   })
 })
+
+describe('byType', () => {
+  it('counts liked wines per type, for types rated twice or more', async () => {
+    const { byType } = await import('./taste')
+    const r = (type: string, stars: number) => ({ type, stars }) as unknown as import('./taste').RatedWine
+    expect(byType([r('White', 5), r('White', 2), r('White', 4), r('Red', 5), r('Rosé', 3)])).toEqual(['By type: White: liked 2 of 3'])
+  })
+})

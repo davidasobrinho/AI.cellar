@@ -113,6 +113,19 @@ export function ratedWines(bottles: Bottle[], journal: Tasting[]): RatedWine[] {
   return [...opened, ...tried].sort((a, b) => b.date.localeCompare(a.date))
 }
 
+// How many of each type were liked (4 or 5 stars), so answers can cite true counts.
+export function byType(rated: RatedWine[]): string[] {
+  const types = [...new Set(rated.map((r) => r.type))]
+  const parts = types
+    .map((type) => {
+      const all = rated.filter((r) => r.type === type)
+      return { type, all: all.length, liked: all.filter((r) => r.stars >= 4).length }
+    })
+    .filter((x) => x.all >= 2)
+    .map((x) => `${x.type}: liked ${x.liked} of ${x.all}`)
+  return parts.length ? [`By type: ${parts.join('; ')}`] : []
+}
+
 // The taste as text for the sommelier.
 export function tasteText(bottles: Bottle[], journal: Tasting[], profile: Profile): string {
   const rated = ratedWines(bottles, journal)
@@ -121,7 +134,7 @@ export function tasteText(bottles: Bottle[], journal: Tasting[], profile: Profil
     return `${r.stars}/5: ${r.wine} (${[r.type, r.region, r.grapes].filter(Boolean).join(', ')})${why ? `. ${why}` : ''}`
   })
   const wanted = journal.filter((t) => t.wantToBuy).map((t) => t.wine)
-  const shape = [...palateInWords(palate(rated)), ...preferencesInWords(preferences(rated))]
+  const shape = [...palateInWords(palate(rated)), ...preferencesInWords(preferences(rated)), ...byType(rated)]
   const feedback = (profile.feedback ?? [])
     .slice(0, 10)
     .map((f) => `${f.helpful ? 'Helpful' : 'Not helpful'}: you suggested ${f.topPick || 'nothing'} for ${f.question}${f.note ? `. I said: "${f.note}"` : ''}`)

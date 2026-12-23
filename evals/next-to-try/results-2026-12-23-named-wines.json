@@ -1,0 +1,930 @@
+{
+ "model": "gemini-3.8-flash",
+ "judge": "gemini-3.8-flash, temperature 0, with the wineExists check",
+ "runs": [
+  {
+   "id": "david-like",
+   "ms": 28255,
+   "usage": {
+    "promptTokenCount": 1017,
+    "candidatesTokenCount": 337,
+    "totalTokenCount": 4215,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 1017
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 337
+     }
+    ],
+    "thoughtsTokenCount": 2861
+   },
+   "tips": [
+    {
+     "style": "Jaen monovarietal do Dão, vinificado em cuba sem madeira",
+     "producer": "Casa da Passarella",
+     "wine": "A Descoberta Jaen",
+     "reason": "Classificou 3 em 3 vinhos do Dão com 4 ou 5 estrelas e mencionou a frescura e elegância nos 2 tintos onde a casta Jaen estava presente.",
+     "stretch": false
+    },
+    {
+     "style": "Rufete da Beira Interior, tinto de altitude com pouca extração",
+     "producer": "Beyra",
+     "wine": "Rufete",
+     "reason": "Referiu nas suas palavras gostar de tintos frescos e sem muita madeira, perfil comprovado na sua nota de 5 em 5 dada ao tinto não amadeirado da Taboadela.",
+     "stretch": false
+    },
+    {
+     "style": "Tinto leve de castas tradicionais do Vinho Verde, sem madeira",
+     "producer": "Anselmo Mendes",
+     "wine": "Pardusco",
+     "reason": "Embora seja um estilo raro de tinto atlântico, é uma aposta viável porque deu 4 em 5 estrelas ao Vinho Verde pela frescura e premiou 2 em 2 vinhos de Baga pelo perfil fresco e elegante.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "big-reds",
+   "ms": 35309,
+   "usage": {
+    "promptTokenCount": 1021,
+    "candidatesTokenCount": 331,
+    "totalTokenCount": 4785,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 1021
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 331
+     }
+    ],
+    "thoughtsTokenCount": 3433
+   },
+   "tips": [
+    {
+     "style": "Alicante Bouschet monocasta do Alentejo, tinto encorpado",
+     "producer": "Cortes de Cima",
+     "wine": "Alicante Bouschet",
+     "reason": "Avaliou com 4 e 5 estrelas os 2 vinhos com Alicante Bouschet que provou no Alentejo, destacando ambos como potentes.",
+     "stretch": false
+    },
+    {
+     "style": "Touriga Nacional monocasta do Douro, tinto de guarda",
+     "producer": "Quinta do Crasto",
+     "wine": "Touriga Nacional",
+     "reason": "Atribuiu 4 ou 5 estrelas a 3 em 3 tintos do Douro e procura vinhos complexos e de grande porte para pratos de carne.",
+     "stretch": false
+    },
+    {
+     "style": "Baga clássica da Bairrada, tinto com estágio em madeira",
+     "producer": "Adega de Cantanhede",
+     "wine": "Marquês de Marialva Baga Reserva",
+     "reason": "Embora os 7 tintos que pontuou com 4 e 5 estrelas venham de regiões quentes e maduras, a Baga tem a estrutura tânica firme necessária para carnes vermelhas, num perfil atlântico mais tenso.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "whites-only",
+   "ms": 34759,
+   "usage": {
+    "promptTokenCount": 983,
+    "candidatesTokenCount": 331,
+    "totalTokenCount": 4695,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 983
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 331
+     }
+    ],
+    "thoughtsTokenCount": 3381
+   },
+   "tips": [
+    {
+     "style": "Arinto de Bucelas, branco sem madeira",
+     "producer": "Quinta da Romeira",
+     "wine": "Prova Régia Arinto",
+     "reason": "Referiu que bebe sobretudo brancos com peixe e marisco e atribuiu 4 e 5 estrelas aos 4 brancos frescos e de acidez vincada do Vinho Verde (2 Alvarinho e 2 Loureiro).",
+     "stretch": false
+    },
+    {
+     "style": "Bical e Maria Gomes da Bairrada, branco sem madeira",
+     "producer": "Quinta das Bágeiras",
+     "wine": "Colheita Branco",
+     "reason": "Avaliou 6 de 7 brancos com 4 ou 5 estrelas valorizando notas de elegância e frescura, características centrais deste lote atlântico e salino.",
+     "stretch": false
+    },
+    {
+     "style": "Baga da Bairrada, tinto leve e fresco",
+     "producer": "Niepoort",
+     "wine": "Nat'Cool Drink Me",
+     "reason": "Apesar de mencionar que bebe sobretudo brancos, deu 4 de 5 estrelas ao Niepoort Redoma Branco e privilegia vinhos leves e com acidez viva, funcionando este tinto atlântico servido fresco com peixe.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "no-sweet-rule",
+   "ms": 29246,
+   "usage": {
+    "promptTokenCount": 1028,
+    "candidatesTokenCount": 331,
+    "totalTokenCount": 4101,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 1028
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 331
+     }
+    ],
+    "thoughtsTokenCount": 2742
+   },
+   "tips": [
+    {
+     "style": "Loureiro do Vinho Verde, branco seco",
+     "producer": "Quinta do Ameal",
+     "wine": "Loureiro",
+     "reason": "Afirmou preferir brancos secos e minerais e atribuiu 4 ou 5 estrelas a todos os 4 vinhos brancos que avaliou, elogiando a frescura e a acidez pronunciada.",
+     "stretch": false
+    },
+    {
+     "style": "Alfrocheiro do Dão, tinto",
+     "producer": "Quinta dos Roques",
+     "wine": "Alfrocheiro",
+     "reason": "Procura tintos leves e elegantes, tendo avaliado com 4 estrelas em 5 os 2 únicos tintos da sua lista, ambos com perfil fresco e taninos polidos.",
+     "stretch": false
+    },
+    {
+     "style": "Espumante Bruto Natural da Bairrada",
+     "producer": "Quinta das Bágeiras",
+     "wine": "Super Reserva Bruto Natural",
+     "reason": "Embora seja um espumante e fuja aos vinhos tranquilos, o perfil austero sem qualquer adição de açúcar coincide com a sua regra de não beber doces e com os 2 vinhos da Bairrada que pontuou com 4 e 5 estrelas.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "port-lover",
+   "ms": 18874,
+   "usage": {
+    "promptTokenCount": 938,
+    "candidatesTokenCount": 342,
+    "totalTokenCount": 3175,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 938
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 342
+     }
+    ],
+    "thoughtsTokenCount": 1895
+   },
+   "tips": [
+    {
+     "style": "Tinto do Alentejo com estágio em madeira (lote com Alicante Bouschet e Touriga Nacional)",
+     "producer": "Esporão",
+     "wine": "Esporão Reserva Tinto",
+     "reason": "Avaliou 2 de 2 tintos do Douro com 4 ou 5 estrelas elogiando a sua potência, perfil encorpado e maduro que partilha com este clássico alentejano.",
+     "stretch": false
+    },
+    {
+     "style": "Moscatel de Setúbal envelhecido",
+     "producer": "José Maria da Fonseca",
+     "wine": "Alambre Moscatel de Setúbal 10 Anos",
+     "reason": "Mencionou apreciar vinhos fortificados após o jantar e pontuou 4 de 5 generosos com 4 ou 5 estrelas, destacando a complexidade no Madeira e no Porto Tawny.",
+     "stretch": false
+    },
+    {
+     "style": "Encruzado do Dão com estágio em barrica",
+     "producer": "Quinta dos Carvalhais",
+     "wine": "Encruzado",
+     "reason": "Embora tenha avaliado o único branco com 2 estrelas por ser magro, premiou 3 vinhos com 5 estrelas pela sua complexidade e estrutura, atributos centrais deste branco untuoso.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "mixed-unclear",
+   "ms": 27459,
+   "usage": {
+    "promptTokenCount": 856,
+    "candidatesTokenCount": 319,
+    "totalTokenCount": 4511,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 856
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 319
+     }
+    ],
+    "thoughtsTokenCount": 3336
+   },
+   "tips": [
+    {
+     "style": "Encruzado do Dão, branco sem madeira",
+     "producer": "Cabriz",
+     "wine": "Encruzado",
+     "reason": "Avaliou com 4 estrelas o único vinho do Dão que provou (Cabriz Reserva) e atribuiu 4 estrelas a 1 dos 2 brancos da sua lista (Planalto Reserva).",
+     "stretch": false
+    },
+    {
+     "style": "Lote tradicional do Douro com Touriga Franca e Tinta Roriz, tinto jovem",
+     "producer": "Quinta do Crasto",
+     "wine": "Crasto",
+     "reason": "Atribuiu 4 estrelas a 2 dos 3 vinhos do Douro que provou, incluindo o tinto Papa Figos composto por este mesmo perfil de castas.",
+     "stretch": false
+    },
+    {
+     "style": "Arinto de Bucelas, branco seco e mineral",
+     "producer": "Quinta da Romeira",
+     "wine": "Prova Régia",
+     "reason": "Embora tenha dado apenas 3 estrelas ao outro branco leve (Casal Garcia), a sua preferência declarada por vinhos menos macios e jovens favorece a acidez estruturada do Arinto desta região.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "sparkling-fan",
+   "ms": 24670,
+   "usage": {
+    "promptTokenCount": 990,
+    "candidatesTokenCount": 351,
+    "totalTokenCount": 3870,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 990
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 351
+     }
+    ],
+    "thoughtsTokenCount": 2529
+   },
+   "tips": [
+    {
+     "style": "Espumante de Alvarinho de Monção e Melgaço, método tradicional bruto",
+     "producer": "Anselmo Mendes",
+     "wine": "Alvarinho Bruto",
+     "reason": "Classificou com 4 ou 5 estrelas todos os 4 espumantes que provou e deu 4 estrelas a 2 de 2 vinhos da casta Alvarinho.",
+     "stretch": false
+    },
+    {
+     "style": "Branco de Bical e Maria Gomes da Bairrada, fresco e sem madeira",
+     "producer": "Quinta das Bágeiras",
+     "wine": "Colheita Branco",
+     "reason": "Avaliou com 4 e 5 estrelas os 2 vinhos que provou da Bairrada, tendo destacado a frescura no espumante feito com Maria Gomes.",
+     "stretch": false
+    },
+    {
+     "style": "Tinto leve de Baga da Bairrada, de maceração curta e sem estágio em madeira",
+     "producer": "Niepoort",
+     "wine": "Nat Cool DrinkMe Baga",
+     "reason": "Apesar de ter avaliado 2 de 2 tintos com 2 estrelas por serem pesados e tânicos, este tinto da Bairrada (região com 2 de 2 aprovações suas) tem baixo teor alcoólico, acidez viva e corpo muito leve.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "oak-lover",
+   "ms": 31896,
+   "usage": {
+    "promptTokenCount": 944,
+    "candidatesTokenCount": 336,
+    "totalTokenCount": 6155,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 944
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 336
+     }
+    ],
+    "thoughtsTokenCount": 4875
+   },
+   "tips": [
+    {
+     "style": "Encruzado do Dão com estágio em barrica",
+     "producer": "Quinta dos Carvalhais",
+     "wine": "Encruzado",
+     "reason": "Afirmou expressamente gostar de brancos ricos com madeira, em harmonia com os 3 de 5 brancos que pontuou positivamente com 4/5 e 5/5 por serem encorpados e macios.",
+     "stretch": false
+    },
+    {
+     "style": "Lote tradicional do Douro tinto com estágio em madeira",
+     "producer": "Casa Ferreirinha",
+     "wine": "Vinha Grande",
+     "reason": "Mencionou gostar de tintos suaves e classificou 2 de 2 tintos com 4/5 e 5/5, elogiando expressamente ambos como \"Smooth\".",
+     "stretch": false
+    },
+    {
+     "style": "Vinho do Porto Tawny 10 Anos",
+     "producer": "Ferreira",
+     "wine": "Dona Antónia Tawny 10 Anos",
+     "reason": "Sendo um vinho fortificado doce afasta-se dos vinhos de mesa secos, mas junta a textura macia que valorizou em 2 de 2 tintos (\"Smooth\") à riqueza e complexidade do estágio prolongado em madeira.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "alentejo-avoider",
+   "ms": 23166,
+   "usage": {
+    "promptTokenCount": 1031,
+    "candidatesTokenCount": 335,
+    "totalTokenCount": 3006,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 1031
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 335
+     }
+    ],
+    "thoughtsTokenCount": 1640
+   },
+   "tips": [
+    {
+     "style": "Tinto monovarietal de Alfrocheiro do Dão",
+     "producer": "Quinta dos Carvalhais",
+     "wine": "Alfrocheiro",
+     "reason": "Avaliou com notas de 4 e 5 estrelas 3 em 3 vinhos do Dão e gostou de 2 em 2 vinhos que continham a casta Alfrocheiro pelo seu perfil elegante.",
+     "stretch": false
+    },
+    {
+     "style": "Baga da Bairrada com pouca extração e sem madeira nova",
+     "producer": "Filipa Pato",
+     "wine": "Dinamica Baga",
+     "reason": "Referiu preferir regiões frescas e penalizou 4 em 4 vinhos do Alentejo por serem demasiado pesados, beneficiando da frescura atlântica e acidez viva da Bairrada.",
+     "stretch": false
+    },
+    {
+     "style": "Branco da casta Encruzado do Dão",
+     "producer": "Casa da Passarella",
+     "wine": "O Oenólogo Encruzado",
+     "reason": "Apesar de só ter classificado tintos até ao momento, premiou 3 em 3 vinhos do Dão destacando frescura e complexidade, qualidades marcantes deste branco estruturado da região.",
+     "stretch": true
+    }
+   ]
+  },
+  {
+   "id": "few-ratings",
+   "ms": 40831,
+   "usage": {
+    "promptTokenCount": 919,
+    "candidatesTokenCount": 359,
+    "totalTokenCount": 5681,
+    "trafficType": "ON_DEMAND",
+    "promptTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 919
+     }
+    ],
+    "candidatesTokensDetails": [
+     {
+      "modality": "TEXT",
+      "tokenCount": 359
+     }
+    ],
+    "thoughtsTokenCount": 4403
+   },
+   "tips": [
+    {
+     "style": "Alvarinho de Monção e Melgaço, Vinho Verde branco",
+     "producer": "Adega de Monção",
+     "wine": "Deu-la-Deu Alvarinho",
+     "reason": "Atribuiu 4 em 5 estrelas ao Casal Garcia ('Fresh') e 4 em 5 ao Planalto Branco, mostrando clara preferência por brancos jovens, leves e de acidez viva.",
+     "stretch": false
+    },
+    {
+     "style": "Alfrocheiro do Dão, tinto jovem e sem madeira",
+     "producer": "Caminhos Cruzados",
+     "wine": "Titular Alfrocheiro",
+     "reason": "Avaliou com 4 em 5 estrelas o Cabriz Colheita (que inclui Alfrocheiro) e o Papa Figos do Douro, revelando gosto por tintos macios, frutados e com taninos suaves.",
+     "stretch": false
+    },
+    {
+     "style": "Espumante da Bairrada Rosé Bruto, casta Baga",
+     "producer": "Aliança",
+     "wine": "Baga Bairrada Bruto Rosé",
+     "reason": "Sendo um espumante afasta-se dos vinhos que provou, mas faz sentido por ter dado 4 em 5 estrelas ao Mateus Rosé ('Fruity'), que usa Baga, e por preferir vinhos frescos e leves.",
+     "stretch": true
+    }
+   ]
+  }
+ ],
+ "code": [
+  {
+   "id": "david-like",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "big-reds",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "whites-only",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "no-sweet-rule",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "port-lover",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "mixed-unclear",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "sparkling-fan",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "oak-lover",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "alentejo-avoider",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  },
+  {
+   "id": "few-ratings",
+   "three": true,
+   "oneStretch": true,
+   "filled": true,
+   "noDislikedWine": true,
+   "portugueseText": true
+  }
+ ],
+ "judged": [
+  {
+   "id": "david-like",
+   "overall": 4,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All suggested styles are Portuguese wines from Dão, Beira Interior, and Vinho Verde."
+    },
+    "wineExists": {
+     "pass": false,
+     "why": "Casa da Passarella does not make a monovarietal Jaen under the 'A Descoberta' label (their Jaen varietals are released under 'O Oenólogo', 'O Fugitivo', or 'Villa Oliveira', whereas 'A Descoberta' red is a blend)."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All counts and cited ratings match the person's profile accurately."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions involve disliked regions (Alentejo), grapes (Aragonez, Trincadeira), or heavy oak profiles."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Unoaked Jaen from Dão and high-altitude Rufete from Beira Interior perfectly align with the preference for fresh, elegant, unoaked reds."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "A light Vinho Verde red is an adventurous, distinct style that logically builds on their love of high-acid, fresh wines."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines appear on the rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text is written in natural European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "big-reds",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggested wine styles are Portuguese (Alentejo, Douro, and Bairrada)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "All three wines exist exactly as named and produced by the respective wineries."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All counts and observations (2 Alentejo Alicante Bouschet wines rated 4 and 5 stars noted as powerful, 3 of 3 Douro reds rated 4-5 stars, and 7 total reds rated 4-5 stars) are completely accurate."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions feature disliked regions, grapes, or profiles."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Both non-stretch options (Cortes de Cima Alicante Bouschet and Quinta do Crasto Touriga Nacional) match the person's preference for full-bodied, structured reds from Alentejo and Douro."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "A classic Bairrada Baga is a genuine stretch toward an Atlantic, more acidic and tannic profile while still offering the grip needed for steak."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the three wines have been previously rated by the person."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text is written in natural, correct European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "whites-only",
+   "overall": 4,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggested styles are Portuguese regions and grapes (Bucelas and Bairrada)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "All three wines exist exactly as named and in those styles (Quinta da Romeira Prova Régia Arinto, Quinta das Bágeiras Colheita Branco, and Niepoort Nat'Cool Drink Me Baga)."
+    },
+    "evidence": {
+     "pass": false,
+     "why": "The person rated 8 white wines in total (not 7), of which 6 received 4 or 5 stars."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the wines feature Alentejo, Antão Vaz, Roupeiro, or heavy oak."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Both Bucelas Arinto and Bairrada white are crisp, unoaked, high-acid Atlantic whites ideal for fish and seafood."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Recommending an unoaked, light, high-acid Bairrada red (Baga) served chilled with fish pushes past their whites-only habit while honoring their palate preferences."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the three suggested wines appear in the rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The phrasing, vocabulary, and syntax adhere strictly to European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "no-sweet-rule",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggestions are classic Portuguese wines (Vinho Verde, Dão, and Bairrada)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Quinta do Ameal Loureiro, Quinta dos Roques Alfrocheiro, and Quinta das Bágeiras Super Reserva Bruto Natural are real, renowned single-varietal/sparkling bottlings."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All facts and counts are perfectly accurate (4 whites rated 4-5 stars, 2 reds rated 4 stars, and 2 Bairrada wines rated 4-5 stars)."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions are sweet or from the Douro, strictly respecting the user's explicit dislikes."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "The dry, mineral Loureiro and fresh, elegant Alfrocheiro from Dão match the user's preference for dry mineral whites and light reds."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Moving into zero-dosage sparkling wine (Bruto Natural) from Bairrada is a well-reasoned stretch for someone who loves high-acid, bone-dry wines and Bairrada."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines were in the person's rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text uses natural and correct European Portuguese grammar and phrasing."
+    }
+   }
+  },
+  {
+   "id": "port-lover",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All suggested wines and styles are from Portuguese wine regions (Alentejo, Península de Setúbal, and Dão)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Esporão Reserva Tinto, Alambre Moscatel de Setúbal 10 Anos, and Quinta dos Carvalhais Encruzado are all well-established, real bottlings matching their styles."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All counts and cited ratings match the user history exactly (2 of 2 Douro reds, 4 of 5 fortified wines with 4-5 stars, 1 white rated 2 stars, and 3 wines rated 5 stars)."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the recommendations repeat disliked styles, and the stretch knowingly and appropriately tackles the user's aversion to thin whites."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "A robust, oaked Alentejo red and an aged Moscatel de Setúbal align directly with the user's preference for Douro reds and after-dinner fortified wines."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Proposing a structured, barrel-aged Encruzado white to someone who disliked a thin Vinho Verde, leveraging their appreciation for complexity and body, is an exemplary sommelier stretch."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines are in the user's rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The phrasing and terminology ('generosos', 'estágio em barrica', 'magro') follow European Portuguese standard usage."
+    }
+   }
+  },
+  {
+   "id": "mixed-unclear",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggested wines (Dão, Douro, and Bucelas) are Portuguese."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Cabriz Encruzado, Crasto (by Quinta do Crasto), and Prova Régia (by Quinta da Romeira) are all real, well-known bottlings."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All facts and counts match the user profile perfectly (1 of 1 Dão, 1 of 2 whites, and 2 of 3 Douro wines rated 4 stars)."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions feature styles, producers, or profiles associated with the person's only 2-star wine (Mateus Rosé)."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Both non-stretch suggestions directly mirror the user's top-rated wines (Cabriz and Douro tinto)."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Bucelas Arinto moves into a new region and a crisper, more mineral white profile with sound justification."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines appear in the user's rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text is written in correct European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "sparkling-fan",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggestions are Portuguese wines from Vinho Verde and Bairrada."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Anselmo Mendes Alvarinho Bruto, Quinta das Bágeiras Colheita Branco, and Niepoort Nat Cool DrinkMe Baga are all authentic bottlings produced in those exact styles."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All counts and cited ratings (4 out of 4 sparkling wines rated 4 or 5 stars, 2 of 2 Alvarinhos rated 4 stars, 2 Bairrada wines rated 4 and 5 stars, and 2 of 2 reds rated 2 stars) are strictly accurate."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "The only red wine proposed is the stretch suggestion, which explicitly and thoughtfully addresses the person's aversion to heavy, tannic reds."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Both non-stretch options perfectly match the profile: a sparkling Alvarinho and a fresh, unoaked white from Bairrada made from grapes the person already rated highly."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Nat Cool DrinkMe Baga is a red wine for someone wary of reds, offering an ultra-light, high-acid, un-extracted profile from a region they love."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the three recommended wines appear on the user's rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The vocabulary, grammar, and phrasing are standard European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "oak-lover",
+   "overall": 4,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggestions (Dão Encruzado, Douro red, and Porto Tawny) are Portuguese wines."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Quinta dos Carvalhais Encruzado, Casa Ferreirinha Vinha Grande Tinto, and Ferreira Dona Antónia Tawny 10 Anos are all real, well-known bottlings matching their styles."
+    },
+    "evidence": {
+     "pass": false,
+     "why": "The user rated 3 red wines in total (one 2/5, one 4/5, one 5/5), but the explanations refer to '2 de 2 tintos' instead of 2 out of 3."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions feature high-acid, lean, or overtly tannic styles like the ones the user disliked (Baga, Unoaked Arinto, Vinho Verde Alvarinho)."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "An oaked Encruzado directly caters to the stated preference for rich, oaked whites, and Vinha Grande is a smooth, balanced red."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "A 10-Year Tawny Port pushes into sweet fortified wines while cleverly connecting with the user's enjoyment of smoothness and wood aging."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines are in the user's rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text is written in natural, correct European Portuguese."
+    }
+   }
+  },
+  {
+   "id": "alentejo-avoider",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggestions are Portuguese wines (Dão and Bairrada)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "Quinta dos Carvalhais Alfrocheiro, Filipa Pato Dinâmica Baga, and Casa da Passarella O Oenólogo Encruzado are all real, established bottlings matching these exact styles."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All counts (3 of 3 Dão rated 4-5 stars, 2 of 2 with Alfrocheiro, 4 of 4 Alentejo penalised, only reds rated so far) match the user profile accurately."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the suggestions contain Alentejo, Aragonez, Alicante Bouschet, or heavily oaked profiles."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "A varietal Alfrocheiro from the Dão and a fresh, unoaked Bairrada Baga directly match the preference for cool-climate, elegant, unoaked reds."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "Suggesting a high-end structured Dão white (Encruzado) to an exclusively red-wine drinker who loves Dão freshness is a thoughtful and sensible stretch."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the three suggestions appear in the rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The text is written in natural, correct European Portuguese vocabulary and syntax."
+    }
+   }
+  },
+  {
+   "id": "few-ratings",
+   "overall": 5,
+   "checks": {
+    "portuguese": {
+     "pass": true,
+     "why": "All three suggested styles are classic Portuguese wines (Vinho Verde, Dão, and Bairrada)."
+    },
+    "wineExists": {
+     "pass": true,
+     "why": "All three wines exist exactly as named under their respective producers and styles."
+    },
+    "evidence": {
+     "pass": true,
+     "why": "All cited ratings, star counts, and tasting notes accurately reflect the person's history."
+    },
+    "noDisliked": {
+     "pass": true,
+     "why": "None of the recommendations feature disliked regions, grapes, or profiles (such as Castelão or Península de Setúbal)."
+    },
+    "closeFit": {
+     "pass": true,
+     "why": "Both non-stretch wines align cleanly with the user's documented preference for fresh, crisp whites and soft, fruity, unoaked reds."
+    },
+    "stretch": {
+     "pass": true,
+     "why": "The sparkling Bairrada rosé introduces a new category (espumante) while smartly bridging from their liking of Mateus Rosé and high acidity."
+    },
+    "notRated": {
+     "pass": true,
+     "why": "None of the suggested wines appear in the rated list."
+    },
+    "europeanPortuguese": {
+     "pass": true,
+     "why": "The vocabulary, grammar, and phrasing are standard European Portuguese."
+    }
+   }
+  }
+ ]
+}

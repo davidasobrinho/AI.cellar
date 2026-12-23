@@ -18,7 +18,8 @@ const schema = Schema.object({
       items: Schema.object({
         properties: {
           style: Schema.string({ description: 'A Portuguese style: grape or blend, region, and type, such as "Encruzado from the Dão, unoaked"' }),
-          producers: Schema.string({ description: 'One or two Portuguese producers that make it well' }),
+          producer: Schema.string({ description: 'The producer of one real wine in this style, such as "Casa da Passarella"' }),
+          wine: Schema.string({ description: 'That wine as named on its label, without the producer, such as "Enxertia Alfrocheiro"' }),
           reason: Schema.string({
             description: 'One sentence naming the evidence in my ratings, with counts, such as "you liked 4 of 5 Dão reds"',
           }),
@@ -34,7 +35,8 @@ Rules:
 - Suggest exactly three Portuguese wine styles they have not rated yet: two close to what they like, and one stretch that is further away but has a reason to work for them.
 - Every reason must name real evidence from their ratings or their own words, with counts where they exist. Never invent a rating.
 - Never suggest a style, grape or producer they rated 1 or 2 stars, or that their own words rule out.
-- Name only real Portuguese producers. No prices.`
+- For each style, name one specific wine that exists: its producer and its name as on the label, bottled by that producer in that style. Never name a producer for a style it only blends or does not make. If you are not sure the wine exists, choose another you are sure of.
+- Prefer wines sold in Portuguese supermarkets or wine shops over rare ones. No prices.`
 
 export async function nextToTry(rated: RatedWine[], bottles: Bottle[], journal: Tasting[], profile: Profile): Promise<NextTip[]> {
   const prompt = [

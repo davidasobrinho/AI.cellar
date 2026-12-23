@@ -8,6 +8,7 @@ import { aiEnabled, aiMessage } from '../lib/ai'
 import { nextToTry } from '../lib/nextToTry'
 import { t } from '../lib/i18n'
 import { Button, SectionTitle } from './ui'
+import { VivinoLink } from './VivinoLink'
 
 const lineText = (line: ClarityLine) => {
   const l = { ...line, have: Math.min(line.have, line.need) }
@@ -129,14 +130,21 @@ export function NextToTry({
                 <li key={tip.style} className="flex flex-col gap-1 py-3">
                   {tip.stretch && <span className="text-[10px] uppercase tracking-[0.2em] text-primary">{t('A stretch')}</span>}
                   <span className="sb-title text-[15px]">{tip.style}</span>
-                  <span className="text-xs text-muted-foreground">{tip.producers}</span>
+                  {tip.wine ? (
+                    <span className="text-sm">
+                      {tip.producer} {tip.wine}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{tip.producers}</span>
+                  )}
                   <p className="text-sm text-muted-foreground">{tip.reason}</p>
+                  {tip.wine && <VivinoLink wine={{ producer: tip.producer, name: tip.wine }} />}
                   {onSaveToBuy && (
                     <button
                       type="button"
                       disabled={saved.includes(tip.style)}
                       onClick={() => {
-                        onSaveToBuy(`${tip.style} · ${tip.producers}`)
+                        onSaveToBuy(tip.wine ? `${tip.producer} ${tip.wine}` : `${tip.style} · ${tip.producers}`)
                         setSaved((all) => [...all, tip.style])
                       }}
                       className="self-start text-xs text-primary disabled:text-muted-foreground"

@@ -12,6 +12,7 @@ import type { Bottle, Journal as JournalData, Profile, Tasting } from '../types'
 import { PalateSummary } from './Palate'
 import { Button, Field, SectionTitle, SelectField, Sheet, SheetHeader, WaitNote, cn, useUnsaved } from './ui'
 import { FilterChip } from './views'
+import { VivinoLink } from './VivinoLink'
 import { Thumb, WineCard, producerNote, wineSubtitle, wineTitle } from './WineCard'
 
 export function Stars({ value, onChange, size = 'md' }: { value: number | null; onChange?: (stars: number) => void; size?: 'sm' | 'md' }) {
@@ -207,6 +208,7 @@ export function JournalForm({ entry, photo: savedPhoto, toBuy = false, onSave }:
           <Field label={t('Vintage')} inputMode="numeric" value={draft.vintage ?? ''} onChange={(v) => set('vintage', numberOrNull(v))} />
           <Field label={t('Producer')} placeholder="Symington, Sogrape…" value={draft.producer ?? ''} onChange={(v) => set('producer', v)} />
         </div>
+        {draft.wine.trim() && <VivinoLink wine={{ name: draft.wine, producer: draft.producer, vintage: draft.vintage }} />}
         <div className="grid grid-cols-2 gap-3">
           <SelectField label={t('Type')} value={draft.type} options={WINE_TYPES} onChange={(v) => set('type', v)} />
           <SelectField label={t('Region')} value={draft.region} options={REGIONS} onChange={(v) => set('region', v)} />

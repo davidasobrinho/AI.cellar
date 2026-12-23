@@ -1,5 +1,6 @@
 import type { Bottle, Opening, Profile, Rated, Rating, Structure, Tasting } from '../types'
 import { palate, palateInWords, styleStructure } from './structure'
+import { preferences, preferencesInWords } from './clarity'
 
 // Everything a person has said about wines they drank: bottles opened from a
 // cellar and wines in their journal, newest first.
@@ -57,6 +58,7 @@ export interface RatedWine {
   rating: Rating
   tags: string[]
   note: string
+  grapes: string
   // The cellar bottle it came from, or null for a journal entry.
   bottleId: string | null
   wantToBuy: boolean
@@ -75,6 +77,7 @@ export function ratedWines(bottles: Bottle[], journal: Tasting[]): RatedWine[] {
           wine: [b.producer, b.name, b.vintage].filter(Boolean).join(' '),
           type: b.type,
           region: b.region,
+          grapes: b.grapes ?? '',
           stars,
           rating: feeling(stars),
           tags: o.tags ?? [],
@@ -96,6 +99,7 @@ export function ratedWines(bottles: Bottle[], journal: Tasting[]): RatedWine[] {
         wine: [t.wine, t.vintage].filter(Boolean).join(' '),
         type: t.type,
         region: t.region,
+        grapes: t.grapes ?? '',
         stars,
         rating: feeling(stars),
         tags: t.tags,
@@ -117,7 +121,7 @@ export function tasteText(bottles: Bottle[], journal: Tasting[], profile: Profil
     return `${r.stars}/5: ${r.wine} (${r.type}, ${r.region})${why ? `. ${why}` : ''}`
   })
   const wanted = journal.filter((t) => t.wantToBuy).map((t) => t.wine)
-  const shape = palateInWords(palate(rated))
+  const shape = [...palateInWords(palate(rated)), ...preferencesInWords(preferences(rated))]
   const feedback = (profile.feedback ?? [])
     .slice(0, 10)
     .map((f) => `${f.helpful ? 'Helpful' : 'Not helpful'}: you suggested ${f.topPick || 'nothing'} for ${f.question}${f.note ? `. I said: "${f.note}"` : ''}`)

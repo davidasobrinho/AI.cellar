@@ -15,28 +15,69 @@ service cloud.firestore {
       allow read, write: if signedIn() && me() == email;
     }
 
-    // A person's journal: they write it, and the friends it lists can read it.
-    match /journals/{email} {
-      allow write: if signedIn() && me() == email;
-      allow read: if signedIn() && (me() == email || me() in resource.data.friends);
+    // Who may read a person's journal. Only that person sees the list, so friends
+    // never learn each other's emails.
+    match /access/{email} {
+      allow read, write: if signedIn() && me() == email;
+    }
 
-      // Its label photos follow the journal: written by its owner, read by its friends.
+    // A person's journal: they write it, and the friends in their access list read it.
+    // Journals saved before the access list kept it in `friends`; that still counts
+    // until the owner next opens the app, which moves it.
+    match /journals/{email} {
+      function reader() {
+        return me() == email
+          || me() in get(/databases/$(database)/documents/journals/$(email)).data.get('friends', [])
+          || (exists(/databases/$(database)/documents/access/$(email))
+              && me() in get(/databases/$(database)/documents/access/$(email)).data.readers);
+      }
+
+      allow write: if signedIn() && me() == email;
+      allow read: if signedIn() && (me() == email || me() in resource.data.get('friends', []) || reader());
+
+      // Its label photos follow the journal.
       match /photos/{entryId} {
         allow write: if signedIn() && me() == email;
-        allow read: if signedIn()
-          && (me() == email || me() in get(/databases/$(database)/documents/journals/$(email)).data.friends);
+        allow read: if signedIn() && reader();
       }
     }
 
-    // A cellar's members can change it and its bottles. Its viewers can only look.
+    // A cellar has one owner, its editors (members, owner included) and its viewers.
+    // Editors change bottles, the name and how it is kept. Only the owner shares it,
+    // removes people, hands it over or deletes it. Anyone can leave a cellar.
+    // Cellars made before owners existed are owned by their first member.
     match /cellars/{cellarId} {
       function cellar() {
         return get(/databases/$(database)/documents/cellars/$(cellarId)).data;
       }
+      function ownerOf(data) {
+        return data.get('owner', data.members[0]);
+      }
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function leaving() {
+        return changed().hasOnly(['members', 'viewers'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+          && request.resource.data.get('viewers', []).toSet() == resource.data.get('viewers', []).toSet().difference([me()].toSet());
+      }
 
-      allow create: if signedIn() && me() in request.resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.owner == me()
+        && me() in request.resource.data.members;
       allow read: if signedIn() && (me() in resource.data.members || me() in resource.data.get('viewers', []));
-      allow update, delete: if signedIn() && me() in resource.data.members;
+      allow update: if signedIn() && (
+        // The owner: anything, as long as the cellar keeps an owner among its editors.
+        (me() == ownerOf(resource.data)
+          && request.resource.data.members.size() > 0
+          && ownerOf(request.resource.data) in request.resource.data.members)
+        // Other editors: the name and how it is kept.
+        || (me() in resource.data.members && changed().hasOnly(['name', 'storage']))
+        // Anyone on it, owner aside: take themselves off.
+        || ((me() in resource.data.members || me() in resource.data.get('viewers', []))
+          && me() != ownerOf(resource.data) && leaving())
+      );
+      allow delete: if signedIn() && me() == ownerOf(resource.data);
 
       match /bottles/{bottleId} {
         allow read: if signedIn() && (me() in cellar().members || me() in cellar().get('viewers', []));

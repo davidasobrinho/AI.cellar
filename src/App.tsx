@@ -9,7 +9,7 @@ import { BuyPage, JournalForm, PalatePage } from './components/Journal'
 import { Sommelier } from './components/Sommelier'
 import { WineDetail } from './components/WineDetail'
 import { Button, Field, SectionTitle, Sheet, SheetHeader, ThemeToggle, cn } from './components/ui'
-import { CellarDetails, CellarGrid, FilterChip, Segmented, TimelineView, WineList } from './components/views'
+import { CellarDetails, CellarGrid, ComingUp, FilterChip, OpenFirst, Segmented, TimelineView, WineList } from './components/views'
 import type { Profile } from './types'
 import { StatusDot } from './components/status'
 import { aiEnabled } from './lib/ai'
@@ -18,10 +18,10 @@ import { cellarValue, euros } from './lib/price'
 import { SHOWCASE_CELLAR, showcaseBottles } from './lib/showcase'
 import { useFirebaseStore, useLocalStore } from './lib/store'
 import type { Role, Store } from './lib/store'
-import { STATUS_ORDER, drinkingWindow } from './lib/windows'
+import { STATUS_ORDER, drinkingWindow, setWindowContext } from './lib/windows'
 import type { WindowStatus } from './lib/windows'
-import type { Bottle, Cellar, Tasting } from './types'
-import { WINE_TYPES } from './types'
+import type { Bottle, Cellar, Storage, Tasting } from './types'
+import { STORAGES, WINE_TYPES } from './types'
 import { lang, setLang, t } from './lib/i18n'
 
 const DEFAULT_TITLE = 'CAVE SOBRI'
@@ -344,6 +344,26 @@ function Settings({
   )
 }
 
+// How a cellar is kept: warmer storage closes its windows earlier.
+function StorageChoice({ cellar, store }: { cellar: Cellar; store: Store }) {
+  return (
+    <label className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+      {t('Kept')}
+      <select
+        className="rounded-md border bg-background px-2 py-1 text-xs text-foreground"
+        value={cellar.storage ?? 'Cool and steady'}
+        onChange={(e) => store.setStorage(cellar.id, e.target.value as Storage)}
+      >
+        {STORAGES.map((s) => (
+          <option key={s} value={s}>
+            {t(s)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 function CellarApp({ store, account }: { store: Store; account?: string }) {
   const { data, profile } = store
   const [view, setView] = useState<View>(SHARED_LINK ? 'sommelier' : 'cellar')
@@ -364,6 +384,8 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
     document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', document.title)
   }, [title])
 
+  // Windows learn from similar wines and from how each cellar is kept, so they need all of it.
+  setWindowContext(data.bottles, data.cellars)
   const editableCellars = data.cellars.filter((c) => store.canEdit(c.id))
   const myBottles = data.bottles.filter((b) => store.canEdit(b.cellarId))
   // A cellar that has since been deleted falls back to all of the person's own.
@@ -561,6 +583,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                       {here.total > 0 && <> · {euros(here.total)}</>}
                     </p>
                     {!selectedEditable && <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>}
+                    {selectedEditable && <StorageChoice cellar={selected} store={store} />}
                   </div>
                   {selectedEditable && store.shareCellar && (
                     <Button
@@ -583,6 +606,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                   <p className="text-sm text-muted-foreground">
                     {t('{n} bottles', { n: mine.bottles })} · {euros(mine.total)}
                   </p>
+                  {editableCellars.length === 1 && <StorageChoice cellar={editableCellars[0]} store={store} />}
                 </div>
                 <Button variant="outline" className="size-11 rounded-full p-0" onClick={addCellar} aria-label={t('New cellar')}>
                   <Plus aria-hidden="true" />
@@ -600,6 +624,8 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                 className="h-12 w-full rounded-full border bg-background pl-11 pr-4 text-sm outline-none placeholder:text-muted-foreground/70 focus-visible:border-foreground"
               />
             </label>
+
+            <OpenFirst bottles={showGrid ? myBottles : inCellar} onSelect={select} />
 
             {showGrid ? (
               <CellarGrid cellars={data.cellars} bottles={data.bottles} canEdit={store.canEdit} onOpen={openCellar} />
@@ -649,7 +675,10 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                 {layout === 'list' ? (
                   <WineList bottles={visible} onSelect={select} cellarOf={several && !selected ? cellarName : undefined} />
                 ) : (
-                  <TimelineView bottles={visible} onSelect={select} />
+                  <>
+                    <ComingUp bottles={inCellar} onSelect={select} />
+                    <TimelineView bottles={visible} onSelect={select} />
+                  </>
                 )}
 
                 <CellarDetails bottles={inCellar} />

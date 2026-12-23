@@ -12,7 +12,7 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore'
-import type { Bottle, Cellar, CellarData, Journal, Profile } from '../types'
+import type { Bottle, Cellar, CellarData, Journal, Profile, Storage } from '../types'
 import { db } from './firebase'
 
 const NO_PROFILE: Profile = { about: '', tastings: [] }
@@ -56,6 +56,8 @@ export interface Store {
   addCellar: (name: string, bottles?: Omit<Bottle, 'cellarId'>[]) => void
   // Removes the cellar and every bottle in it, for all its members.
   deleteCellar: (cellarId: string) => void
+  // How the cellar is kept. Anyone who can edit the cellar can change it.
+  setStorage: (cellarId: string, storage: Storage) => void
   // Only shared storage can give another person access to a cellar.
   shareCellar?: (cellarId: string, email: string, role: Role) => void
   unshareCellar?: (cellarId: string, email: string) => void
@@ -134,6 +136,8 @@ export function useLocalStore(): Store {
         bottles: [...d.bottles, ...bottles.map((b) => ({ ...b, cellarId }))],
       }))
     },
+    setStorage: (cellarId, storage) =>
+      setData((d) => ({ ...d, cellars: d.cellars.map((c) => (c.id === cellarId ? { ...c, storage } : c)) })),
     deleteCellar: (cellarId) =>
       setData((d) => ({
         cellars: d.cellars.filter((c) => c.id !== cellarId),
@@ -147,6 +151,7 @@ const toCellar = (id: string, d: Record<string, unknown>): Cellar => ({
   name: d.name as string,
   members: (d.members as string[]) ?? [],
   viewers: (d.viewers as string[]) ?? [],
+  ...(d.storage ? { storage: d.storage as Storage } : {}),
 })
 
 // Cellars shared through Firestore. A cellar's members can change it and its
@@ -335,6 +340,8 @@ export function useFirebaseStore(email: string): Store {
       void Promise.all((bottles[cellarId] ?? []).map((b) => deleteDoc(bottleRef(b))))
         .then(() => deleteDoc(doc(db!, 'cellars', cellarId)))
         .catch(fail('deleting the cellar')),
+    setStorage: (cellarId, storage) =>
+      void updateDoc(doc(db!, 'cellars', cellarId), { storage }).catch(fail('saving how the cellar is kept')),
     // A person is either a member or a viewer, never both.
     shareCellar: (cellarId, other, role) => {
       const who = other.trim().toLowerCase()

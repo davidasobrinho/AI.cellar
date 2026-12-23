@@ -60,10 +60,15 @@ export interface Rated {
   rating?: Rating | null
 }
 
+// How a bottle's age felt when it was opened. It moves the window of the bottles left.
+export type AgeVerdict = 'Too young' | 'Just right' | 'Past its best'
+export const AGE_VERDICTS: AgeVerdict[] = ['Too young', 'Just right', 'Past its best']
+
 export interface Opening extends Rated {
   date: string
   note: string
   tags?: string[]
+  age?: AgeVerdict | null
 }
 
 // How a wine is built, each scale from 1 (low) to 5 (high).
@@ -188,6 +193,8 @@ export interface Bottle {
   // A window set for this wine, by the label reading or by hand. Without it,
   // the window is estimated from the style.
   window?: DrinkWindow | null
+  // Where that window came from. Windows saved before this field count as read from the label.
+  windowSource?: 'label' | 'hand'
   label?: LabelDetails | null
   // Set for this wine by a label reading. Without it, estimated from the style.
   structure?: Structure | null
@@ -197,9 +204,15 @@ export interface Bottle {
   hold?: boolean
 }
 
+// How a cellar is kept. Warmer storage ages wine faster, so windows close earlier.
+export type Storage = 'Cool and steady' | 'Room temperature' | 'Warm or changing'
+export const STORAGES: Storage[] = ['Cool and steady', 'Room temperature', 'Warm or changing']
+
 export interface Cellar {
   id: string
   name: string
+  // Absent means cool and steady.
+  storage?: Storage
   // Emails of the people who can change the cellar. Absent when it is kept in the browser.
   members?: string[]
   // Emails of the people who can only look at it.

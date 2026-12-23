@@ -188,6 +188,8 @@ export const PT: Record<string, string> = {
   'Set by you.': 'Definida por ti.',
   'Read from the label of this wine and vintage.': 'Lida no rótulo deste vinho e colheita.',
   'Rule of thumb for a {what}: drinkable {a} to {b} years after the vintage.': 'Regra geral para um {what}: bebível de {a} a {b} anos depois da colheita.',
+  'A Reserva under {n} € is usually made to drink young.': 'Um Reserva abaixo de {n} € costuma ser feito para beber novo.',
+  'A red from {n} € is usually made to keep.': 'Um tinto a partir de {n} € costuma ser feito para guardar.',
   'Aged before bottling, so it keeps without improving.': 'Envelhecido antes de engarrafar: mantém-se sem melhorar.',
   'No rule for this type yet. Set a window by hand.': 'Ainda sem regra para este tipo. Define a janela à mão.',
   'Moved {n} later: too young when opened in {year}.': 'Adiada {n}: estava nova demais quando a abriste em {year}.',

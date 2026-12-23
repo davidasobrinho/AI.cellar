@@ -145,7 +145,11 @@ export interface SommelierPick {
 // A wine style to try, from what the person likes.
 export interface NextTip {
   style: string
-  producers: string
+  // One real wine in that style, so it can be found in a shop and on Vivino.
+  producer?: string
+  wine?: string
+  // Suggestions from before 2026-12-23 named one or two producers instead.
+  producers?: string
   // The evidence, in the person's own ratings.
   reason: string
   // Further from what they usually like.

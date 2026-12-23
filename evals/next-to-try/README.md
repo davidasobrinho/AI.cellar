@@ -39,3 +39,14 @@ David is not the expert to label, so the 10 blind suggestions (one per palate, i
 - Agreement: 7 of 10, below the target of 8. **The judge is not ready.**
 - The pattern: the styles always fit the person, and the reasons are true. The misses are all the same kind: a real producer named for a style it does not make as a wine of its own. The judge catches a wrong region but not this.
 - The suggestions overlap little with supermarket shelves: about 1 in 4 named producers appear among 242 recorded supermarket deals. The suggestions lean towards small producers that may not be on the shelves where people actually buy.
+
+## Run with named wines, 2026-12-23
+
+Each suggestion now names one wine (producer and label name), and the judge checks that the wine exists exactly as named.
+
+- Code checks: 10 of 10 pass. Judge: average 4.7 of 5.
+- The judge flagged one wine that may not exist (Casa da Passarella "A Descoberta Jaen": A Descoberta is a blend) and two wrong counts.
+- The same 10 blind positions, checked against sources: 9 of 10 name a real wine in the right style (before: 6 of 10). The judge agrees with the source check on 10 of 10 (before: 7 of 10).
+- The two wrong counts led to a fix after this run: the taste text now gives the count of liked wines per type. Not rerun yet.
+
+Results: `results-2026-12-23-named-wines.json`.

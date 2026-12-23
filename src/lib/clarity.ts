@@ -126,16 +126,16 @@ export function shouldRefresh(profile: Profile, now = new Date()): boolean {
   return !last || now.getTime() - new Date(last).getTime() > REFRESH_DAYS * 24 * 3600 * 1000
 }
 
-// Code checks on an answer: three tips, one stretch, each with a reason and producers,
+// Code checks on an answer: three tips, one stretch, each with a reason and one named wine,
 // and none naming a wine rated 1 or 2 stars.
 export function usableTips(tips: NextTip[], rated: RatedWine[]): boolean {
   if (!Array.isArray(tips) || tips.length !== 3) return false
   if (tips.filter((t) => t.stretch).length !== 1) return false
-  if (tips.some((t) => !t.style?.trim() || !t.reason?.trim() || !t.producers?.trim())) return false
+  if (tips.some((t) => !t.style?.trim() || !t.reason?.trim() || !t.producer?.trim() || !t.wine?.trim())) return false
   const disliked = rated
     .filter((r) => r.stars <= 2)
     .map((r) => r.wine.toLowerCase().trim())
     .filter((w) => w.length > 3)
-  return !tips.some((t) => disliked.some((w) => `${t.style} ${t.producers}`.toLowerCase().includes(w)))
+  return !tips.some((t) => disliked.some((w) => `${t.style} ${t.producer} ${t.wine}`.toLowerCase().includes(w)))
 }
 

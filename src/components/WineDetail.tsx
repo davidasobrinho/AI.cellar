@@ -10,6 +10,7 @@ import { StructureBars } from './PalateGraph'
 import { StatusBadge, Sticker, WindowBar } from './status'
 import { Button, Field, SectionTitle, SheetHeader, cn, useUnsaved } from './ui'
 import { locale, t } from '../lib/i18n'
+import { VivinoLink } from './VivinoLink'
 
 interface Props {
   bottle: Bottle
@@ -46,6 +47,7 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
       {bottle.thumb && <img src={bottle.thumb} alt="" className="aspect-[3/2] w-full object-cover" />}
       <SheetHeader eyebrow={[t(bottle.type), t(bottle.region)].join(' · ')} title={[bottle.name, bottle.vintage].filter(Boolean).join(' ')}>
         {[bottle.grapes, bottle.producer].filter(Boolean).join(' · ')}
+        <VivinoLink wine={bottle} className="mt-2" />
       </SheetHeader>
 
       <section className="flex flex-col gap-5 border-b p-6">

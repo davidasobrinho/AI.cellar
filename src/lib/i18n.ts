@@ -368,6 +368,7 @@ export const PT: Record<string, string> = {
   'Top pick': 'Escolha principal',
   Alternative: 'Alternativa',
   'Open its sheet': 'Abrir a ficha',
+  'See ratings on Vivino': 'Ver avaliações no Vivino',
   'Based on your taste': 'Com base no teu gosto',
   'Nothing personal yet, so this is general advice. Rate some wines in your Journal to change that.':
     'Ainda nada pessoal, por isso é um conselho geral. Avalia alguns vinhos no teu Diário para mudar isso.',

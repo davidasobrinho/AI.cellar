@@ -8,6 +8,7 @@ import { speechAvailable, useSpeech } from '../lib/speech'
 import type { Advice, Place } from '../lib/sommelier'
 import type { Bottle, Profile, SommelierFeedback, Tasting } from '../types'
 import { Button, WaitNote, cn } from './ui'
+import { VivinoLink } from './VivinoLink'
 import { t } from '../lib/i18n'
 
 // The AI Sommelier as a conversation: pick a moment, say what is happening,
@@ -434,14 +435,17 @@ function Answer({
                   <ArrowUpRight className="size-3.5" aria-hidden="true" />
                 </button>
               ) : (
-                <button
-                  type="button"
-                  disabled={saved.includes(pick.wine)}
-                  onClick={() => onSave(pick.wine, pick.price)}
-                  className="mt-1 self-start text-xs text-primary disabled:text-muted-foreground"
-                >
-                  {t(saved.includes(pick.wine) ? 'Saved to To buy' : 'Save to To buy')}
-                </button>
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <VivinoLink wine={{ name: pick.wine }} />
+                  <button
+                    type="button"
+                    disabled={saved.includes(pick.wine)}
+                    onClick={() => onSave(pick.wine, pick.price)}
+                    className="self-start text-xs text-primary disabled:text-muted-foreground"
+                  >
+                    {t(saved.includes(pick.wine) ? 'Saved to To buy' : 'Save to To buy')}
+                  </button>
+                </div>
               )}
             </div>
           )

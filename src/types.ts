@@ -215,6 +215,9 @@ export interface Cellar {
   storage?: Storage
   // Emails of the people who can change the cellar. Absent when it is kept in the browser.
   members?: string[]
+  // The one member who shares it, removes people and deletes it. Cellars made before
+  // owners existed are owned by their first member.
+  owner?: string
   // Emails of the people who can only look at it.
   viewers?: string[]
 }

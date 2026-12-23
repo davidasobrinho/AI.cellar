@@ -5,6 +5,8 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
+  getDocs,
   doc,
   onSnapshot,
   query,
@@ -13,7 +15,8 @@ import {
   where,
 } from 'firebase/firestore'
 import type { Bottle, Cellar, CellarData, Journal, Profile, Storage } from '../types'
-import { db } from './firebase'
+import { deleteUser, GoogleAuthProvider, reauthenticateWithPopup, signOut } from 'firebase/auth'
+import { auth, db } from './firebase'
 
 const NO_PROFILE: Profile = { about: '', tastings: [] }
 const NO_JOURNAL: Journal = { entries: [], friends: [] }
@@ -36,6 +39,13 @@ export interface Store {
   data: CellarData
   // Whether this person can change a cellar, or only look at it.
   canEdit: (cellarId: string) => boolean
+  // Whether this person owns the cellar: shares it, removes people, deletes it.
+  isOwner: (cellarId: string) => boolean
+  // Takes this person off a cellar someone else owns.
+  leaveCellar?: (cellarId: string) => void
+  // Deletes everything this person keeps in the app, then their account. Cellars they
+  // own pass to the next editor, or are deleted when nobody else edits them.
+  deleteMyData: () => Promise<void>
   // The signed-in person's own taste. Never shared, not even with friends.
   profile: Profile
   saveProfile: (profile: Profile) => void
@@ -107,6 +117,11 @@ export function useLocalStore(): Store {
   return {
     data,
     canEdit: () => true,
+    isOwner: () => true,
+    deleteMyData: async () => {
+      for (const key of [KEY, PROFILE_KEY, JOURNAL_KEY, PHOTOS_KEY]) localStorage.removeItem(key)
+      location.reload()
+    },
     profile,
     saveProfile: setProfile,
     journal,
@@ -151,6 +166,7 @@ const toCellar = (id: string, d: Record<string, unknown>): Cellar => ({
   name: d.name as string,
   members: (d.members as string[]) ?? [],
   viewers: (d.viewers as string[]) ?? [],
+  owner: (d.owner as string | undefined) ?? ((d.members as string[]) ?? [])[0],
   ...(d.storage ? { storage: d.storage as Storage } : {}),
 })
 
@@ -179,7 +195,7 @@ export function useFirebaseStore(email: string): Store {
           // only once so that a refused write is reported instead of repeated.
           if (!snap.metadata.fromCache && !createdFirst.current) {
             createdFirst.current = true
-            addDoc(collection(db!, 'cellars'), { name: 'Main cellar', members: [email], viewers: [] }).catch(
+            addDoc(collection(db!, 'cellars'), { name: 'Main cellar', owner: email, members: [email], viewers: [] }).catch(
               fail('creating your first cellar'),
             )
           }
@@ -236,9 +252,14 @@ export function useFirebaseStore(email: string): Store {
   const saveProfile = (next: Profile) =>
     void setDoc(doc(db!, 'profiles', email), next).catch(fail('saving your taste profile'))
 
-  // The journal lives at journals/{email}, readable by the friends it lists.
-  const [journal, setJournal] = useState<Journal | null>(null)
+  // The journal lives at journals/{email}. Who may read it is kept apart, at
+  // access/{email}, which only its owner can see: friends never see each other's emails.
+  // Journals saved before that kept the list in `friends`; it is moved on first load.
+  const [savedJournal, setSavedJournal] = useState<Journal | null>(null)
+  const [readers, setReaders] = useState<string[] | null>(null)
   const latestJournal = useRef<Journal | null>(null)
+  const latestReaders = useRef<string[] | null>(null)
+  const oldFriends = useRef<string[]>([])
   useEffect(
     () =>
       onSnapshot(
@@ -246,17 +267,50 @@ export function useFirebaseStore(email: string): Store {
         { includeMetadataChanges: true },
         (snap) => {
           if (snap.metadata.fromCache && !latestJournal.current) return
-          latestJournal.current = { ...NO_JOURNAL, ...(snap.data() as Partial<Journal> | undefined) }
-          setJournal(latestJournal.current)
+          const { friends = [], ...rest } = (snap.data() ?? {}) as Partial<Journal>
+          oldFriends.current = friends
+          latestJournal.current = { ...NO_JOURNAL, ...rest, friends: [] }
+          setSavedJournal(latestJournal.current)
         },
         fail('reading your journal'),
       ),
     [email],
   )
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db!, 'access', email),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (snap.metadata.fromCache && !latestReaders.current) return
+          latestReaders.current = (snap.data()?.readers as string[] | undefined) ?? []
+          setReaders(latestReaders.current)
+        },
+        fail('reading who can see your journal'),
+      ),
+    [email],
+  )
+  // Moves an old friends list out of the journal, once both have loaded.
+  const journalLoaded = savedJournal !== null
+  const readersLoaded = readers !== null
+  useEffect(() => {
+    if (!journalLoaded || !readersLoaded || oldFriends.current.length === 0) return
+    const all = [...new Set([...(latestReaders.current ?? []), ...oldFriends.current])]
+    oldFriends.current = []
+    void setDoc(doc(db!, 'access', email), { readers: all })
+      .then(() => updateDoc(doc(db!, 'journals', email), { friends: deleteField() }))
+      .catch(fail('making your friends list private'))
+  }, [journalLoaded, readersLoaded, email])
+  const journal: Journal | null = savedJournal && readers ? { ...savedJournal, friends: readers } : null
   const saveJournal: Store['saveJournal'] = (change) => {
-    const next = typeof change === 'function' ? change(latestJournal.current ?? NO_JOURNAL) : change
-    latestJournal.current = next
-    setDoc(doc(db!, 'journals', email), next).catch(fail('saving your journal'))
+    const now = { ...(latestJournal.current ?? NO_JOURNAL), friends: latestReaders.current ?? [] }
+    const { friends, ...rest } = typeof change === 'function' ? change(now) : change
+    latestJournal.current = { ...rest, friends: [] }
+    setDoc(doc(db!, 'journals', email), rest).catch(fail('saving your journal'))
+    if (friends.join() !== (latestReaders.current ?? []).join()) {
+      latestReaders.current = friends
+      setDoc(doc(db!, 'access', email), { readers: friends }).catch(fail('saving who can see your journal'))
+    }
   }
   useMoveOldTastings(profile, journal, saveProfile, saveJournal)
 
@@ -300,11 +354,48 @@ export function useFirebaseStore(email: string): Store {
   }, [friendList])
 
   const data = { cellars, bottles: cellars.flatMap((c) => bottles[c.id] ?? []) }
+  const ownerOf = (cellarId: string) => cellars.find((c) => c.id === cellarId)?.owner
+  const cellarRef = (cellarId: string) => doc(db!, 'cellars', cellarId)
   const bottleRef = (b: Bottle) => doc(db!, 'cellars', b.cellarId, 'bottles', b.id)
 
   return {
     data,
     canEdit: (cellarId) => Boolean(editable?.some((c) => c.id === cellarId)),
+    isOwner: (cellarId) => ownerOf(cellarId) === email,
+    leaveCellar: (cellarId) =>
+      void updateDoc(cellarRef(cellarId), { members: arrayRemove(email), viewers: arrayRemove(email) }).catch(
+        fail('leaving the cellar'),
+      ),
+    deleteMyData: async () => {
+      // No new first cellar while everything is being removed.
+      createdFirst.current = true
+      for (const c of cellars) {
+        const others = (c.members ?? []).filter((m) => m !== email)
+        if (c.owner !== email) {
+          await updateDoc(cellarRef(c.id), { members: arrayRemove(email), viewers: arrayRemove(email) })
+        } else if (others.length > 0) {
+          await updateDoc(cellarRef(c.id), { owner: others[0], members: arrayRemove(email) })
+        } else {
+          const inside = await getDocs(collection(db!, 'cellars', c.id, 'bottles'))
+          await Promise.all(inside.docs.map((d) => deleteDoc(d.ref)))
+          await deleteDoc(cellarRef(c.id))
+        }
+      }
+      const shots = await getDocs(collection(db!, 'journals', email, 'photos'))
+      await Promise.all(shots.docs.map((d) => deleteDoc(d.ref)))
+      await Promise.all(['journals', 'access', 'profiles'].map((c) => deleteDoc(doc(db!, c, email))))
+      const user = auth!.currentUser
+      if (!user) return
+      try {
+        await deleteUser(user)
+      } catch (e) {
+        // Google asks for a fresh sign-in before an account can go.
+        if ((e as { code?: string }).code !== 'auth/requires-recent-login') throw e
+        await reauthenticateWithPopup(user, new GoogleAuthProvider())
+        await deleteUser(user)
+      }
+      await signOut(auth!).catch(() => undefined)
+    },
     profile,
     saveProfile,
     journal: journal ?? NO_JOURNAL,
@@ -330,7 +421,7 @@ export function useFirebaseStore(email: string): Store {
     },
     deleteBottle: (bottle) => void deleteDoc(bottleRef(bottle)).catch(fail('removing the bottle')),
     addCellar: (name, bottles = []) =>
-      void addDoc(collection(db!, 'cellars'), { name, members: [email], viewers: [] })
+      void addDoc(collection(db!, 'cellars'), { name, owner: email, members: [email], viewers: [] })
         .then((cellar) =>
           Promise.all(bottles.map((b) => setDoc(doc(cellar, 'bottles', b.id), { ...b, cellarId: cellar.id }))),
         )
@@ -343,15 +434,18 @@ export function useFirebaseStore(email: string): Store {
     setStorage: (cellarId, storage) =>
       void updateDoc(doc(db!, 'cellars', cellarId), { storage }).catch(fail('saving how the cellar is kept')),
     // A person is either a member or a viewer, never both.
+    // Only the owner shares and removes people. Writing the owner also gives cellars
+    // made before owners existed an owner of record.
     shareCellar: (cellarId, other, role) => {
       const who = other.trim().toLowerCase()
-      void updateDoc(doc(db!, 'cellars', cellarId), {
+      void updateDoc(cellarRef(cellarId), {
+        owner: email,
         members: role === 'edit' ? arrayUnion(who) : arrayRemove(who),
         viewers: role === 'view' ? arrayUnion(who) : arrayRemove(who),
       }).catch(fail('sharing the cellar'))
     },
     unshareCellar: (cellarId, other) =>
-      void updateDoc(doc(db!, 'cellars', cellarId), { members: arrayRemove(other), viewers: arrayRemove(other) }).catch(
+      void updateDoc(cellarRef(cellarId), { owner: email, members: arrayRemove(other), viewers: arrayRemove(other) }).catch(
         fail('removing access to the cellar'),
       ),
   }

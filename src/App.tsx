@@ -265,6 +265,7 @@ function Settings({
   showcase,
   onSaveProfile,
   onShowcase,
+  onDeleteData,
 }: {
   account?: string
   profile: Profile
@@ -272,7 +273,18 @@ function Settings({
   showcase: boolean
   onSaveProfile: (profile: Profile) => void
   onShowcase: () => void
+  onDeleteData: () => Promise<void>
 }) {
+  const [deleting, setDeleting] = useState<'idle' | 'busy' | string>('idle')
+  const deleteData = () => {
+    const what = account
+      ? t('This deletes your taste profile, your journal and its photos, and your Google sign-in to this app. Cellars you own pass to the next person who edits them, or are deleted with their wines if nobody else does. You leave cellars shared with you.')
+      : t('This deletes every cellar, wine, journal entry and photo saved on this device.')
+    if (!window.confirm(what)) return
+    if (!window.confirm(t('Delete it all now? This cannot be undone.'))) return
+    setDeleting('busy')
+    onDeleteData().catch((e: Error) => setDeleting(e.message))
+  }
   const [name, setName] = useState(title)
   const changed = name.trim().toUpperCase() !== title
   return (
@@ -326,6 +338,30 @@ function Settings({
           </Button>
         </section>
       )}
+
+      <section className="flex flex-col gap-3 border-b p-6">
+        <SectionTitle>{t('Your data')}</SectionTitle>
+        <ul className="flex list-disc flex-col gap-1.5 pl-4 text-sm text-muted-foreground">
+          {account ? (
+            <>
+              <li>{t('Your cellars and wines are seen only by the people you share each cellar with.')}</li>
+              <li>{t('Your journal is seen only by the friends you add. They never see who else you added.')}</li>
+              <li>{t('Your taste profile and what you tell the sommelier stay yours alone.')}</li>
+              <li>{t("When you ask the sommelier or read a label, that question, your wines and taste, and the photo go to Google's Gemini AI to answer it. It runs in David's Firebase project.")}</li>
+            </>
+          ) : (
+            <li>{t('Everything stays on this device. Nothing is sent anywhere unless you use the AI.')}</li>
+          )}
+        </ul>
+        <Button variant="danger" className="h-8 self-start px-0 text-xs" onClick={deleteData} disabled={deleting === 'busy'}>
+          {t(deleting === 'busy' ? 'Deleting…' : 'Delete my data')}
+        </Button>
+        {deleting !== 'idle' && deleting !== 'busy' && (
+          <p role="alert" className="text-xs text-destructive">
+            {t('Could not delete everything: {error}', { error: deleting })}
+          </p>
+        )}
+      </section>
 
       {account && auth && (
         <section className="p-6">
@@ -585,7 +621,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
                     {!selectedEditable && <p className="text-xs text-muted-foreground">{t('Shared with you to look at. You cannot change it.')}</p>}
                     {selectedEditable && <StorageChoice cellar={selected} store={store} />}
                   </div>
-                  {selectedEditable && store.shareCellar && (
+                  {selectedEditable && store.shareCellar && store.isOwner(selected.id) && (
                     <Button
                       variant="outline"
                       className="size-11 shrink-0 rounded-full p-0"
@@ -683,9 +719,23 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
 
                 <CellarDetails bottles={inCellar} />
 
-                {selected && selectedEditable && editableCellars.length > 1 && (
+                {selected && store.isOwner(selected.id) && editableCellars.length > 1 && (
                   <Button variant="danger" className="h-8 self-start px-0 text-xs" onClick={removeCellar}>
                     {t('Delete cellar')}
+                  </Button>
+                )}
+                {selected && !store.isOwner(selected.id) && store.leaveCellar && (
+                  <Button
+                    variant="danger"
+                    className="h-8 self-start px-0 text-xs"
+                    onClick={() => {
+                      if (window.confirm(t('Leave "{name}"? It disappears from your app until its owner shares it again.', { name: selected.name }))) {
+                        store.leaveCellar!(selected.id)
+                        setCellarId(MINE)
+                      }
+                    }}
+                  >
+                    {t('Leave this cellar')}
                   </Button>
                 )}
               </>
@@ -771,6 +821,7 @@ function CellarApp({ store, account }: { store: Store; account?: string }) {
             profile={profile}
             title={title}
             showcase={!data.cellars.some((c) => c.name === SHOWCASE_CELLAR)}
+            onDeleteData={store.deleteMyData}
             onSaveProfile={(p) => {
               store.saveProfile(p)
               setPanel(null)

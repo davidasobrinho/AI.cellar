@@ -69,6 +69,8 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
   // What the person filled in, which a label reading leaves alone.
   const [typed, setTyped] = useState<ReadonlySet<PropertyKey>>(() => new Set(bottle?.notes ? ['notes'] : []))
   const [yearsTyped, setYearsTyped] = useState(false)
+  // Read from a label, or typed or changed by the person. A window set by hand never moves.
+  const [windowSource, setWindowSource] = useState<'label' | 'hand'>(bottle?.windowSource ?? 'label')
   const [edited, setEdited] = useState(false)
   useUnsaved(edited || photos.length > 0)
 
@@ -111,6 +113,7 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
       setDraft((d) => mergeRead(d, read, typedNow.current.fields))
       const window = read.window
       if (window && !typedNow.current.years) {
+        setWindowSource('label')
         setYears({
           drinkFrom: `${window.drinkFrom}`,
           peakFrom: `${window.peakFrom}`,
@@ -137,7 +140,7 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
     const [drinkFrom, peakFrom, peakTo, drinkUntil] = typed as number[]
     // The front label photo becomes the bottle's picture in lists.
     const thumb = photos[0] ? await thumbnail(photos[0]).catch(() => draft.thumb ?? null) : (draft.thumb ?? null)
-    onSave({ ...draft, thumb, window: complete ? { drinkFrom, peakFrom, peakTo, drinkUntil } : null })
+    onSave({ ...draft, thumb, window: complete ? { drinkFrom, peakFrom, peakTo, drinkUntil } : null, windowSource: complete ? windowSource : undefined })
   }
 
   return (
@@ -225,6 +228,7 @@ export function BottleForm({ bottle, cellars, defaultCellarId, onSave }: Props) 
               value={years[key]}
               onChange={(v) => {
                 setYears((y) => ({ ...y, [key]: v }))
+                setWindowSource('hand')
                 setYearsTyped(v !== '' || WINDOW_FIELDS.some(([k]) => k !== key && years[k] !== ''))
                 setEdited(true)
               }}

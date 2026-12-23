@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import type { ComponentProps } from 'react'
 import { t } from '../lib/i18n'
 import { BAND_LABELS, cellarValue, euros, priceBand } from '../lib/price'
 import type { PriceBand } from '../lib/price'
-import { STATUS_ORDER, drinkingWindow } from '../lib/windows'
+import { STATUS_ORDER, comingUp, drinkingWindow, openFirst } from '../lib/windows'
 import type { WindowStatus } from '../lib/windows'
 import type { Bottle, Cellar } from '../types'
 import { STATUS_BG, StatusBadge, StatusDot, Sticker, WindowBar } from './status'
@@ -223,6 +224,75 @@ export function ReadyToDrink({ bottles, onSelect }: { bottles: Bottle[]; onSelec
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+// Bottles to open before their best years pass: the first three, and the rest on request.
+export function OpenFirst({ bottles, onSelect }: { bottles: Bottle[]; onSelect: Select }) {
+  const [all, setAll] = useState(false)
+  const list = openFirst(bottles)
+  if (list.length === 0) return null
+  const shown = all ? list : list.slice(0, 3)
+  return (
+    <section aria-labelledby="open-first" className="flex flex-col gap-2 rounded-2xl border border-foreground/30 p-4">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="open-first" className="sb-title text-base">
+          {t('Open these first')}
+        </h2>
+        <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{t('Before their best years pass')}</span>
+      </div>
+      <ul className="flex flex-col">
+        {shown.map((b) => (
+          <li key={b.id}>
+            <BottleCard bottle={b} onSelect={onSelect} />
+          </li>
+        ))}
+      </ul>
+      {list.length > 3 && (
+        <button type="button" onClick={() => setAll(!all)} className="self-start text-xs text-primary underline underline-offset-4">
+          {all ? t('Show fewer') : t('See all {n}', { n: list.length })}
+        </button>
+      )}
+    </section>
+  )
+}
+
+// What changes for each bottle this calendar year and next.
+export function ComingUp({ bottles, onSelect }: { bottles: Bottle[]; onSelect: Select }) {
+  const changes = comingUp(bottles, YEAR)
+  return (
+    <section aria-labelledby="coming-up" className="flex flex-col gap-3 border-b pb-4">
+      <h2 id="coming-up" className="sb-title text-base">
+        {t('Coming up')}
+      </h2>
+      {changes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('Nothing changes this year or next')}</p>
+      ) : (
+        [YEAR, YEAR + 1].map((year) => {
+          const these = changes.filter((c) => c.year === year)
+          if (these.length === 0) return null
+          return (
+            <div key={year} className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-widest text-muted-foreground">{year === YEAR ? t('This year') : year}</span>
+              <ul className="flex flex-col">
+                {these.map(({ bottle, change }) => (
+                  <li key={`${bottle.id}-${change}`}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(bottle)}
+                      className="flex w-full items-baseline justify-between gap-3 rounded-md py-1.5 text-left text-sm hover:bg-accent/60"
+                    >
+                      <span className="sb-title truncate">{wineTitle(bottle.name, bottle.vintage)}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{t(change)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
+        })
+      )}
     </section>
   )
 }

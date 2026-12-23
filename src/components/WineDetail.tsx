@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Lock, Pencil, Plus, Trash2, Wine as WineIcon } from 'lucide-react'
 import { BAND_LABELS, euros, priceBand } from '../lib/price'
 import { STATUS_DESCRIPTION, drinkingWindow } from '../lib/windows'
-import type { Bottle, LabelDetails, Opening } from '../types'
+import { AGE_VERDICTS } from '../types'
+import type { AgeVerdict, Bottle, LabelDetails, Opening } from '../types'
 import { styleStructure } from '../lib/structure'
 import { changeOpening, changeOpinion, openBottle, starsOf, undoOpening } from '../lib/taste'
 import { Stars, TagPicker } from './Journal'
@@ -10,6 +11,7 @@ import { StructureBars } from './PalateGraph'
 import { StatusBadge, Sticker, WindowBar } from './status'
 import { Button, Field, SectionTitle, SheetHeader, cn, useUnsaved } from './ui'
 import { locale, t } from '../lib/i18n'
+import { servingTips } from '../lib/serving'
 import { VivinoLink } from './VivinoLink'
 
 interface Props {
@@ -97,11 +99,17 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
             {t(bottle.hold ? 'Free it to drink' : 'Do not open')}
           </Button>
         )}
-        <p className="text-xs text-muted-foreground">
-          {w.source === 'This wine'
-            ? t('An estimate for this wine and vintage. It assumes good storage.')
-            : t('An estimate from the style of the wine, not this producer or year. It assumes good storage.')}
-        </p>
+        {servingTips(bottle, w, YEAR).length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">{t('When you open it')}</p>
+            <ul className="flex flex-col gap-1 text-sm">
+              {servingTips(bottle, w, YEAR).map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <p className="text-xs text-muted-foreground">{w.why}</p>
       </section>
 
       <section className="flex flex-col gap-4 border-b p-6">
@@ -162,6 +170,7 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
               <RateOpening
                 key={rated.date}
                 opening={rated}
+                askAge
                 onChange={(change) => onChange(changeOpening(bottle, rated.date, change))}
                 onDone={() => setRating(null)}
               />
@@ -177,6 +186,7 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
                   <span className="tabular-nums text-muted-foreground">{new Date(o.date).toLocaleDateString(locale)}</span>
                   {starsOf(o) !== null && ` · ${starsOf(o)}★`}
                   {o.tags && o.tags.length > 0 && ` · ${o.tags.map((tag) => t(tag)).join(', ')}`}
+                  {o.age && ` · ${t(o.age)}`}
                   {o.note && ` · ${o.note}`}
                 </span>
                 {!readOnly && (
@@ -218,7 +228,18 @@ export function WineDetail({ bottle, cellarName, onChange, onEdit, onDelete, rea
 
 // What the person thought of the wine, before or after marking a bottle as opened. Every tap is saved at once, and the
 // note when they leave the box.
-function RateOpening({ opening, onChange, onDone }: { opening: Opening; onChange: (change: Partial<Opening>) => void; onDone?: () => void }) {
+function RateOpening({
+  opening,
+  onChange,
+  onDone,
+  askAge,
+}: {
+  opening: Opening
+  onChange: (change: Partial<Opening>) => void
+  onDone?: () => void
+  // Only for a bottle actually opened: its age moves the window of the bottles left.
+  askAge?: boolean
+}) {
   const [note, setNote] = useState(opening.note)
   const [savedNote, setSavedNote] = useState(opening.note)
   const stars = starsOf(opening)
@@ -234,6 +255,7 @@ function RateOpening({ opening, onChange, onDone }: { opening: Opening; onChange
       <p className="text-lg leading-snug">{t('How was it?')}</p>
       <Stars value={stars} onChange={(n) => onChange({ stars: stars === n ? null : n, rating: null })} />
       <TagPicker value={opening.tags ?? []} onChange={(tags) => onChange({ tags })} />
+      {askAge && <AgePicker value={opening.age ?? null} onChange={(age) => onChange({ age })} />}
       <Field label={t('Occasion, food, what you thought')} value={note} onChange={setNote} onBlur={saveNote} />
       <div className="flex items-center justify-between gap-3">
         <p role="status" className="text-xs text-muted-foreground">
@@ -245,6 +267,31 @@ function RateOpening({ opening, onChange, onDone }: { opening: Opening; onChange
           </Button>
         )}
       </div>
+    </div>
+  )
+}
+
+function AgePicker({ value, onChange }: { value: AgeVerdict | null; onChange: (age: AgeVerdict | null) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm">{t('How was its age?')}</span>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('How was its age?')}>
+        {AGE_VERDICTS.map((age) => (
+          <button
+            key={age}
+            type="button"
+            aria-pressed={value === age}
+            onClick={() => onChange(value === age ? null : age)}
+            className={cn(
+              'h-8 rounded-full border px-3 text-xs transition-colors',
+              value === age ? 'border-foreground bg-foreground text-background' : 'border-border hover:border-foreground/40',
+            )}
+          >
+            {t(age)}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-muted-foreground">{t('It moves the window of the bottles left, and of similar wines in this cellar.')}</p>
     </div>
   )
 }

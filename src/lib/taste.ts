@@ -33,7 +33,8 @@ export function openBottle(bottle: Bottle, date: string): Bottle {
 // Puts the last bottle opened back, and keeps what was said about it.
 export function undoOpening(bottle: Bottle): Bottle {
   const [last, ...openings] = bottle.openings
-  return { ...bottle, quantity: bottle.quantity + 1, openings, opinion: bottle.opinion ?? (last && said(last) ? last : null) }
+  const kept = last && said(last) ? { ...last, age: null } : null
+  return { ...bottle, quantity: bottle.quantity + 1, openings, opinion: bottle.opinion ?? kept }
 }
 
 export function changeOpinion(bottle: Bottle, date: string, change: Partial<Opening>): Bottle {
